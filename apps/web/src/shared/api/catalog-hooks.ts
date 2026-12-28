@@ -77,7 +77,8 @@ export interface ExerciseListOptions {
   exerciseType?: string;
   ownership?: "editable" | "readOnly" | "";
   trackingMode?: TrackingModeFilterValue;
-  sort?: "name" | "muscle" | "equipment" | "type";
+  /** `history` puts the exercises this user has done most first. */
+  sort?: "name" | "muscle" | "equipment" | "type" | "history";
 }
 
 export const EXERCISE_PAGE_SIZE = 50;
@@ -93,6 +94,7 @@ export function useExercisesInfinite(
   return useInfiniteQuery({
     queryKey: ["exercise-list-infinite", options],
     initialPageParam: 0,
+    placeholderData: keepPreviousData,
     // In the phone app this also runs offline and answers from the phone's copy.
     ...(isAppRuntime() ? { networkMode: "always" as const } : {}),
     queryFn: async ({ pageParam, signal }) => {
@@ -128,19 +130,6 @@ export function useExercisesInfinite(
   });
 }
 
-export function useExercises(options: ExerciseListOptions): UseQueryResult<Exercise[]> {
-  const params = new URLSearchParams({ limit: "100", offset: "0" });
-  appendExerciseFilters(params, options);
-  return useQuery({
-    queryKey: ["exercise-list", options],
-    placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => {
-      const payload = await apiFetch<{ items: Exercise[] }>(`/api/exercises?${params}`, { signal });
-      return payload.items;
-    }
-  });
-}
-
 export function useExerciseOptions(): UseQueryResult<ExerciseOptions> {
   return useQuery({
     queryKey: queryKeys.exerciseOptions,
@@ -169,7 +158,7 @@ export interface ExerciseMutations {
 export function useExerciseMutations(): ExerciseMutations {
   const queryClient = useQueryClient();
   const refresh = (): void => {
-    [["exercise-list"], ["exercise-search"], queryKeys.completedExercises, ["exercise-summary"], ["exercise-progress"], ["weekly-volume"], ["workout-template"], queryKeys.templates, ["workout"]]
+    [["exercise-list-infinite"], ["exercise-search"], queryKeys.completedExercises, ["exercise-summary"], ["exercise-progress"], ["weekly-volume"], ["workout-template"], queryKeys.templates, ["workout"]]
       .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
   };
   const create = useMutation({

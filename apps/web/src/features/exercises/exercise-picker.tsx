@@ -18,15 +18,10 @@ import {
   emptyFacetFilters,
   type FacetFilterValue
 } from "../workouts/facet-filters";
+import { ExerciseHistoryLine } from "./exercise-history-line";
 import { ExerciseMuscleBadges } from "./exercise-muscle-badges";
+import { exerciseSortOptions, historySections, type ExerciseSection, type ExerciseSort } from "./exercise-sections";
 import { fieldClass } from "./field-classes";
-
-const pickerSortOptions = [
-  { value: "name", label: "Name A–Z" },
-  { value: "muscle", label: "Muscle" },
-  { value: "equipment", label: "Equipment" },
-  { value: "type", label: "Type" }
-];
 
 export interface ExercisePickerProps {
   isOpen: boolean;
@@ -55,7 +50,7 @@ export function ExercisePicker({
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filters, setFilters] = useState<FacetFilterValue>(emptyFacetFilters);
-  const [sort, setSort] = useState<"name" | "muscle" | "equipment" | "type">("name");
+  const [sort, setSort] = useState<ExerciseSort>("history");
   const trackingEnabled = useExtendedTracking();
   const [mode, setMode] = useState<TrackingModeFilterValue>("");
   const trackingMode: TrackingModeFilterValue = !trackingEnabled ? "" : scope === "cardio" ? "cardio" : mode || (scope === "strength" ? "strength" : "");
@@ -88,23 +83,24 @@ export function ExercisePicker({
           onChange={setFilters}
           onClear={() => {
             setFilters(emptyFacetFilters());
-            setSort("name");
+            setSort("history");
           }}
           onSortChange={(value) => setSort(value as typeof sort)}
           sort={sort}
-          sortOptions={pickerSortOptions}
+          sortOptions={exerciseSortOptions}
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+      {/* Ends 5px before the sheet's edge, so a thin scroll bar sits midway between rows and edge. */}
+      <div className="-mr-[11px] min-h-0 flex-1 overflow-y-auto pb-2 pr-[11px]">
         {exercises.isLoading ? <div className="space-y-2"><Skeleton className="h-[3.75rem]" /><Skeleton className="h-[3.75rem]" /><Skeleton className="h-[3.75rem]" /></div>
           : exercises.isError ? <ErrorState message={errorMessage(exercises.error, "Couldn't load exercises. Check your connection and try again.")} retry={() => void exercises.refetch()} />
           : exerciseItems.length === 0 ? <p className="rounded-[var(--radius-card)] bg-surface p-4 text-subhead text-text-secondary">No exercises match this search and these filters.</p>
           : <>
-              {sort === "muscle" && debounced.length === 0
-                ? <GroupedResults exercises={exerciseItems} isSubmitting={isSubmitting} onSelect={onSelect} selectedIds={selectedIds} selectionMode={selectionMode} />
+              {(sort === "history" || sort === "muscle") && debounced.trim().length === 0
+                ? <GroupedResults sections={sort === "history" ? historySections(exerciseItems) : muscleSections(exerciseItems)} isSubmitting={isSubmitting} onSelect={onSelect} selectedIds={selectedIds} selectionMode={selectionMode} />
                 : <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface">{exerciseItems.map((exercise) => <ExerciseResult exercise={exercise} isSubmitting={isSubmitting} key={exercise.id} onSelect={onSelect} selected={selectedIds.includes(exercise.id)} selectionMode={selectionMode} />)}</ul>}
-              {exercises.hasNextPage ? <Button className="mt-3 w-full" disabled={exercises.isFetchingNextPage} onClick={() => void exercises.fetchNextPage()} size="compact" variant="secondary">{exercises.isFetchingNextPage ? "Loading…" : "Load more exercises"}</Button> : null}
+              {exercises.hasNextPage ? <Button className="mt-3 w-full" disabled={exercises.isFetchingNextPage || exercises.isPlaceholderData} onClick={() => void exercises.fetchNextPage()} size="compact" variant="secondary">{exercises.isFetchingNextPage ? "Loading…" : "Load more exercises"}</Button> : null}
             </>}
       </div>
 
@@ -113,15 +109,10 @@ export function ExercisePicker({
   );
 }
 
-function GroupedResults({ exercises, isSubmitting, onSelect, selectedIds, selectionMode }: { exercises: Exercise[]; isSubmitting: boolean; onSelect: ExercisePickerProps["onSelect"]; selectedIds: readonly string[]; selectionMode: "multiple" | "single" }): ReactNode {
-  const groups = new Map<string, Exercise[]>();
-  for (const exercise of exercises) {
-    const muscle = primaryMuscle(exercise);
-    groups.set(muscle, [...(groups.get(muscle) ?? []), exercise]);
-  }
-  return [...groups.entries()].map(([muscle, items]) => (
-    <section className="mb-4" key={muscle}>
-      <h3 className="px-1 pb-1 text-subhead text-text-secondary">{muscle}</h3>
+function GroupedResults({ sections, isSubmitting, onSelect, selectedIds, selectionMode }: { sections: ExerciseSection[]; isSubmitting: boolean; onSelect: ExercisePickerProps["onSelect"]; selectedIds: readonly string[]; selectionMode: "multiple" | "single" }): ReactNode {
+  return sections.map(({ title, items }) => (
+    <section className="mb-4" key={title || "all"}>
+      {title ? <h3 className="px-1 pb-1 text-subhead text-text-secondary">{title}</h3> : null}
       <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface">{items.map((exercise) => <ExerciseResult exercise={exercise} isSubmitting={isSubmitting} key={exercise.id} onSelect={onSelect} selected={selectedIds.includes(exercise.id)} selectionMode={selectionMode} />)}</ul>
     </section>
   ));
@@ -131,13 +122,18 @@ function ExerciseResult({ exercise, isSubmitting, onSelect, selected, selectionM
   return (
     <li>
       <button aria-pressed={selectionMode === "multiple" ? selected : undefined} className="flex min-h-[3.75rem] w-full items-center justify-between gap-3 px-4 py-2 text-left active:bg-surface-raised disabled:opacity-50" disabled={isSubmitting} onClick={() => void onSelect(exercise)} type="button">
-        <span className="min-w-0"><span className="block break-words text-headline text-text">{exercise.name}</span><ExerciseMuscleBadges exercise={exercise} /></span>
+        <span className="min-w-0"><span className="block break-words text-headline text-text">{exercise.name}</span><ExerciseHistoryLine exercise={exercise} /><ExerciseMuscleBadges exercise={exercise} /></span>
         {selected ? <IconCheck24 className="shrink-0 text-accent" /> : <IconPlus24 className="shrink-0 text-text-muted" />}
       </button>
     </li>
   );
 }
 
-function primaryMuscle(exercise: Exercise): string {
-  return primaryMuscleName(exercise);
+function muscleSections(exercises: Exercise[]): ExerciseSection[] {
+  const groups = new Map<string, Exercise[]>();
+  for (const exercise of exercises) {
+    const muscle = primaryMuscleName(exercise);
+    groups.set(muscle, [...(groups.get(muscle) ?? []), exercise]);
+  }
+  return [...groups.entries()].map(([title, items]) => ({ title, items }));
 }

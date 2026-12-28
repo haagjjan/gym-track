@@ -9,34 +9,29 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/button";
 import { ErrorState, Skeleton } from "../../shared/ui/ui";
 import { errorMessage } from "../../shared/api/client";
-import { useExerciseMutations, useExercises } from "../../shared/api/hooks";
+import { useExerciseMutations, useExercisesInfinite } from "../../shared/api/hooks";
 import type { Exercise } from "../../shared/api/types";
 import { FacetFilters } from "../workouts/facet-filters";
 import { usePersistentFilters } from "../workouts/filter-persistence";
 import { ExerciseEditorDialog } from "./exercise-editor-dialog";
+import { ExerciseHistoryLine } from "./exercise-history-line";
 import { ExerciseMuscleBadges } from "./exercise-muscle-badges";
-
-const sortOptions = [
-  { value: "name", label: "Name A–Z" },
-  { value: "muscle", label: "Muscle" },
-  { value: "equipment", label: "Equipment" },
-  { value: "type", label: "Type" }
-];
-const sortValues = ["name", "muscle", "equipment", "type"] as const;
+import { exerciseSortOptions, exerciseSortValues, historySections, type ExerciseSection } from "./exercise-sections";
 
 export function ExercisesScreen({ userId }: { userId: string }): ReactNode {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const { clear, filters, setFilters, setSort, sort } = usePersistentFilters({
-    allowedSorts: sortValues,
-    defaultSort: "name",
+    allowedSorts: exerciseSortValues,
+    defaultSort: "history",
     surface: "exercises",
     userId
   });
   const [editing, setEditing] = useState<Exercise | "new" | null>(null);
   const trackingEnabled = useExtendedTracking();
   const [trackingMode, setTrackingMode] = useState<TrackingModeFilterValue>("");
-  const exercises = useExercises({ search, ...filters, sort, ...(trackingEnabled && trackingMode ? { trackingMode } : {}) });
+  const exercises = useExercisesInfinite({ search, ...filters, sort, ...(trackingEnabled && trackingMode ? { trackingMode } : {}) });
+  const exerciseItems = exercises.data?.pages.flatMap((page) => page.items) ?? [];
   const mutations = useExerciseMutations();
 
   useEffect(() => {
@@ -52,14 +47,17 @@ export function ExercisesScreen({ userId }: { userId: string }): ReactNode {
       </div>
       <input aria-label="Search exercises" className="min-h-[3.125rem] w-full rounded-[var(--radius-control)] border border-control-line bg-surface-raised px-3 text-body text-text placeholder:text-text-muted" onChange={(event) => setSearchInput(event.currentTarget.value)} placeholder="Search by exercise, muscle or equipment" type="search" value={searchInput} />
       {trackingEnabled ? <TrackingModeFilter onChange={setTrackingMode} value={trackingMode} /> : null}
-      <FacetFilters filters={filters} onChange={setFilters} onClear={clear} onSortChange={(value) => setSort(value as typeof sort)} showEditability sort={sort} sortOptions={sortOptions} />
+      <FacetFilters filters={filters} onChange={setFilters} onClear={clear} onSortChange={(value) => setSort(value as typeof sort)} showEditability sort={sort} sortOptions={exerciseSortOptions} />
 
       {exercises.isLoading ? <ExerciseSkeleton /> : exercises.isError ? (
         <ErrorState message={errorMessage(exercises.error, "Couldn't load exercises. Check your connection and try again.")} retry={() => void exercises.refetch()} />
-      ) : (exercises.data ?? []).length === 0 ? (
+      ) : exerciseItems.length === 0 ? (
         <p className="rounded-[var(--radius-card)] bg-surface p-4 text-subhead text-text-secondary">No exercises match this search and these filters.</p>
       ) : (
-        <ExerciseList exercises={exercises.data ?? []} onEdit={setEditing} sort={sort} userId={userId} />
+        <>
+          <ExerciseList exercises={exerciseItems} isSearching={search.length > 0} onEdit={setEditing} sort={sort} userId={userId} />
+          {exercises.hasNextPage ? <Button className="w-full" disabled={exercises.isFetchingNextPage || exercises.isPlaceholderData} onClick={() => void exercises.fetchNextPage()} size="compact" variant="secondary">{exercises.isFetchingNextPage ? "Loading…" : "Load more exercises"}</Button> : null}
+        </>
       )}
       <ExerciseEditorDialog
         exercise={editing}
@@ -76,19 +74,13 @@ export function ExercisesScreen({ userId }: { userId: string }): ReactNode {
   );
 }
 
-function ExerciseList({ exercises, onEdit, sort, userId }: { exercises: Exercise[]; onEdit: (exercise: Exercise) => void; sort: string; userId: string }): ReactNode {
-  const sections: Array<{ group: string; items: Exercise[] }> = [];
-  for (const exercise of exercises) {
-    const group = sortGroup(exercise, sort);
-    const last = sections[sections.length - 1];
-    if (last && last.group === group) last.items.push(exercise);
-    else sections.push({ group, items: [exercise] });
-  }
+function ExerciseList({ exercises, isSearching, onEdit, sort, userId }: { exercises: Exercise[]; isSearching: boolean; onEdit: (exercise: Exercise) => void; sort: string; userId: string }): ReactNode {
+  const sections = sort === "history" && !isSearching ? historySections(exercises) : groupedSections(exercises, sort);
   return (
     <div className="space-y-4">
-      {sections.map((section) => (
-        <section key={section.group || "all"}>
-          {section.group ? <h2 className="px-1 pb-1 text-subhead text-text-secondary">{section.group}</h2> : null}
+      {sections.map((section, index) => (
+        <section key={`${section.title}-${index}`}>
+          {section.title ? <h2 className="px-1 pb-1 text-subhead text-text-secondary">{section.title}</h2> : null}
           <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface">
             {section.items.map((exercise) => {
               const editable = exercise.createdByUserId === userId;
@@ -96,6 +88,7 @@ function ExerciseList({ exercises, onEdit, sort, userId }: { exercises: Exercise
                 <li className="flex min-h-[3.75rem] items-center justify-between gap-2 py-2 pl-4 pr-2" key={exercise.id}>
                   <div className="min-w-0">
                     <h3 className="line-clamp-2 break-words text-headline text-text" title={exercise.name}>{exercise.name}</h3>
+                    <ExerciseHistoryLine exercise={exercise} />
                     <p className="mt-0.5 line-clamp-2 break-words text-subhead text-text-secondary">{[exercise.equipment, exercise.exerciseType].filter(Boolean).map((value) => displayLabel(value as string)).join(", ") || "Not classified"}</p>
                     <ExerciseMuscleBadges exercise={exercise} />
                   </div>
@@ -113,6 +106,18 @@ function ExerciseList({ exercises, onEdit, sort, userId }: { exercises: Exercise
 // Plain text instead of a tooltip: there is no hover on phones.
 function ReadOnlyInfo({ exerciseId, system }: { exerciseId: string; system: boolean }): ReactNode {
   return <span className="shrink-0 px-3 text-footnote text-text-muted" id={`read-only-help-${exerciseId}`}>{system ? "Built in" : "Shared"}</span>;
+}
+
+/** One section per run of equal groups, in list order. */
+function groupedSections(exercises: Exercise[], sort: string): ExerciseSection[] {
+  const sections: ExerciseSection[] = [];
+  for (const exercise of exercises) {
+    const title = sortGroup(exercise, sort);
+    const last = sections[sections.length - 1];
+    if (last && last.title === title) last.items.push(exercise);
+    else sections.push({ title, items: [exercise] });
+  }
+  return sections;
 }
 
 function sortGroup(exercise: Exercise, sort: string): string { if (sort === "muscle") return primaryMuscleName(exercise); if (sort === "equipment") return exercise.equipment ?? "Unspecified"; if (sort === "type") return exercise.exerciseType ?? "Unspecified"; return ""; }

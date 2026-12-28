@@ -113,7 +113,7 @@ export function CsvPanel({ extendedTracking = false, onImported }: { extendedTra
       const importedRows = await importTrackingCsv(await file.text());
       clearFile();
       setMessage(`Imported ${plural(importedRows, "entry", "entries")}.`);
-      await Promise.all(["tracking", "tracking-progress", "workouts", "workouts-infinite", "weekly-volume"]
+      await Promise.all(["tracking", "tracking-progress", "workouts", "workouts-infinite", "weekly-volume", "exercise-list-infinite"]
         .map((key) => client.invalidateQueries({ queryKey: [key] })));
       onImported();
     });

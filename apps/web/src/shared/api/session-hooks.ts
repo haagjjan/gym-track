@@ -47,6 +47,8 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.workout(serverId(workoutId)) });
     void queryClient.invalidateQueries({ queryKey: ["workouts"] });
+    // Set counts in exercise lists: reload when a list is opened, not after every set.
+    void queryClient.invalidateQueries({ queryKey: ["exercise-list-infinite"], refetchType: "none" });
   };
   /** The workout as the logger shows it, with queued changes applied. */
   const shown = (userId: string): WorkoutDetail | null =>

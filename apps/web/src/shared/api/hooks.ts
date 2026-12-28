@@ -191,6 +191,7 @@ export function useWorkoutMutations(): WorkoutMutations {
     void queryClient.invalidateQueries({ queryKey: queryKeys.workoutsInfinite });
     void queryClient.invalidateQueries({ queryKey: ["workout"] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.completedExercises });
+    void queryClient.invalidateQueries({ queryKey: ["exercise-list-infinite"] });
     void queryClient.invalidateQueries({ queryKey: ["exercise-summary"] });
     void queryClient.invalidateQueries({ queryKey: ["exercise-progress"] });
     void queryClient.invalidateQueries({ queryKey: ["weekly-volume"] });
@@ -301,6 +302,7 @@ export function useMergeExercises(): UseMutationResult<
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["exercise-search"] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.completedExercises });
+      void queryClient.invalidateQueries({ queryKey: ["exercise-list-infinite"] });
       void queryClient.invalidateQueries({ queryKey: ["exercise-summary"] });
       void queryClient.invalidateQueries({ queryKey: ["exercise-progress"] });
       void queryClient.invalidateQueries({ queryKey: ["weekly-volume"] });

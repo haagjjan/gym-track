@@ -12,7 +12,7 @@ export function useTracking(workoutId: string) {
   const entries = useQuery({ queryKey: ["tracking", workoutId], queryFn: () => apiFetch<TrackingPayload>(prefix) });
   const refresh = async (): Promise<void> => {
     await Promise.all([client.invalidateQueries({ queryKey: ["tracking"] }), client.invalidateQueries({ queryKey: ["workout"] }), client.invalidateQueries({ queryKey: ["workouts"] }), client.invalidateQueries({ queryKey: ["workouts-infinite"] }),
-      client.invalidateQueries({ queryKey: ["weekly-volume"] }), client.invalidateQueries({ queryKey: ["tracking-progress"] })]);
+      client.invalidateQueries({ queryKey: ["weekly-volume"] }), client.invalidateQueries({ queryKey: ["tracking-progress"] }), client.invalidateQueries({ queryKey: ["exercise-list-infinite"] })]);
   };
   const save = useMutation({
     mutationFn: async ({ kind, values, entry }: { kind: "timed-sets" | "cardio"; values: TimedValues | CardioValues; entry?: TimedEntry | CardioEntry | undefined }) => {
