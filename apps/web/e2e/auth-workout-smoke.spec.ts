@@ -234,7 +234,7 @@ test("completes the core workout loop on the cockpit UI", async ({ page }) => {
   await expect(editSetDialog).toHaveCount(0);
   await expect(page.getByText("Warm-up", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /60 kg × 8/ }).click();
-  const restoreWorkingDialog = page.getByRole("dialog", { name: "Edit set 1" });
+  const restoreWorkingDialog = page.getByRole("dialog", { name: "Edit warm-up" });
   await restoreWorkingDialog.getByRole("radio", { name: "Working" }).click();
   await restoreWorkingDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Warm-up", { exact: true })).toHaveCount(0);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { HistoryRow } from "../history/history-row";
+import { workingSetNumbers } from "../session/previous-sets";
 import { formatKgValue } from "../../shared/format";
 import { workoutSummary } from "./demo-data";
 import { useDemo, useDemoWorkouts } from "./demo-provider";
@@ -20,7 +21,7 @@ export function DemoHistory({ workoutId, basePath = "/help/demo" }: { workoutId?
       <h1 className="text-title-1 text-text">{selected.title}</h1>
       {selected.exercises.map((entry) => <section key={entry.id}>
         <h2 className="mb-2 px-4 text-headline text-text">{entry.exercise.name}</h2>
-        {entry.sets.length ? <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface">{entry.sets.map((set) => <li className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-body text-text" key={set.id}><span className="num">Set {set.setOrder}: {formatKgValue(set.weightKg)} kg × {set.reps}</span><span className="text-subhead text-text-secondary">RIR {set.rir}{set.setType === "warmup" ? ", warmup" : ""}</span></li>)}</ul> : <p className="px-4 text-body text-text-secondary">No sets recorded.</p>}
+        {entry.sets.length ? <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface">{entry.sets.map((set) => <li className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-body text-text" key={set.id}><span className="num">{set.setType === "warmup" ? "Warm-up" : `Set ${workingSetNumbers(entry.sets).get(set.id)}`}: {formatKgValue(set.weightKg)} kg × {set.reps}</span><span className="text-subhead text-text-secondary">RIR {set.rir}</span></li>)}</ul> : <p className="px-4 text-body text-text-secondary">No sets recorded.</p>}
       </section>)}
     </> : <>
       <h1 className="text-title-1 text-text">Example workout</h1>

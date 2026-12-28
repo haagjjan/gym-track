@@ -5,6 +5,7 @@ import { errorMessage } from "../../shared/api/client";
 import { haptic } from "../../shared/platform/native";
 import { useSessionMutations } from "../../shared/api/hooks";
 import type { SessionExercise } from "../../shared/api/types";
+import { workingSetNumbers } from "./previous-sets";
 import {
   clearSetDraft,
   readSetDraft,
@@ -113,7 +114,7 @@ export function useSessionSetLogging(options: SessionSetLoggingOptions) {
       setRestTimer(restSeconds > 0 ? { seconds: restSeconds, startedAt: now } : null);
       options.onError(null);
       haptic("success");
-      options.onStatus(`Set ${saved.setOrder} logged.`);
+      options.onStatus(saved.setType === "warmup" ? "Warm-up logged." : `Set ${workingSetNumbers([...exercise.sets.filter((set) => set.id !== saved.id), saved]).get(saved.id)} logged.`);
       return true;
     } catch (caught) {
       options.onError(errorMessage(caught, "Couldn't save this set. Check your connection and try again."));

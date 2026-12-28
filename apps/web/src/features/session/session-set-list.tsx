@@ -10,6 +10,7 @@ import type { SetInput, WorkoutSet } from "../../shared/api/types";
 import { formatKgValue } from "../../shared/format";
 import { isRetroactivelyEdited } from "../../shared/workout-edits";
 import { IconForward } from "../../shared/ui/icons";
+import { setName } from "./previous-sets";
 import { RirChips, RirLabel, SET_TYPE_LABEL, SetTypeControl } from "./set-composer";
 import { Stepper } from "../../shared/ui/stepper";
 import { validateSetDraft } from "./validate-set-draft";
@@ -17,10 +18,13 @@ import { useConfirmTap } from "./use-confirm-tap";
 import { isWaitingId } from "../../shared/offline/outbox-store";
 
 export function SessionSetRow({
+  number,
   onEdit,
   set,
   workoutEndedAt
 }: {
+  /** Position among the working sets; unset for a warm-up. */
+  number: number | undefined;
   onEdit: () => void;
   set: WorkoutSet;
   workoutEndedAt: string | null;
@@ -33,14 +37,14 @@ export function SessionSetRow({
   return (
     <li>
       <button
-        aria-label={`Set ${set.setOrder}${warmup ? ", warm-up" : ""}: ${formatKgValue(set.weightKg)} kg × ${set.reps}, RIR ${set.rir}${edited ? ", edited" : ""}. ${waiting ? "Waiting to sync" : "Edit"}`}
+        aria-label={`${warmup ? "Warm-up" : `Set ${number}`}: ${formatKgValue(set.weightKg)} kg × ${set.reps}, RIR ${set.rir}${edited ? ", edited" : ""}. ${waiting ? "Waiting to sync" : "Edit"}`}
         className="flex min-h-[3.25rem] w-full items-center gap-3 px-4 text-left active:bg-surface-raised"
         disabled={waiting}
         onClick={onEdit}
         type="button"
       >
         <span aria-hidden className={`num flex size-7 flex-none items-center justify-center rounded-full text-footnote font-semibold ${warmup ? "bg-surface-raised text-text-secondary" : "bg-surface-raised text-text"}`}>
-          {warmup ? "W" : set.setOrder}
+          {warmup ? "W" : number}
         </span>
         <span aria-hidden className="min-w-0 flex-1">
           <span className="num block text-body text-text">{formatKgValue(set.weightKg)} kg × {set.reps}</span>
@@ -58,26 +62,28 @@ export function SessionSetRow({
 export function SessionSetEditor({
   isHistorical,
   mutations,
+  number,
   onClose,
   onError,
   onSaved,
   set
 }: {
   isHistorical: boolean;
+  number: number | undefined;
   mutations: ReturnType<typeof useSessionMutations>;
   onClose: () => void;
   onError: (message: string | null) => void;
   onSaved?: () => void;
   set: WorkoutSet;
 }): ReactNode {
-  return <SetEditor isHistorical={isHistorical} onClose={onClose} onError={onError} onSaved={onSaved} set={set}
+  return <SetEditor isHistorical={isHistorical} number={number} onClose={onClose} onError={onError} onSaved={onSaved} set={set}
     isSaving={mutations.updateSet.isPending} isDeleting={mutations.deleteSet.isPending}
     onSave={(input) => mutations.updateSet.mutateAsync({ setId: set.id, input })}
     onDelete={() => mutations.deleteSet.mutateAsync({ setId: set.id })} />;
 }
 
-export function SetEditor({ isHistorical, isSaving, isDeleting, onSave, onDelete, onClose, onError, onSaved, set }: {
-  isHistorical: boolean; isSaving: boolean; isDeleting: boolean;
+export function SetEditor({ isHistorical, number, isSaving, isDeleting, onSave, onDelete, onClose, onError, onSaved, set }: {
+  isHistorical: boolean; number: number | undefined; isSaving: boolean; isDeleting: boolean;
   onSave: (input: SetInput) => Promise<unknown>; onDelete: () => Promise<unknown>;
   onClose: () => void; onError: (message: string | null) => void; onSaved?: (() => void) | undefined; set: WorkoutSet;
 }): ReactNode {
@@ -106,7 +112,7 @@ export function SetEditor({ isHistorical, isSaving, isDeleting, onSave, onDelete
 
   return (
     <div data-set-inputs>
-      <h2 className="text-title-3 text-text">Edit set {set.setOrder}</h2>
+      <h2 className="text-title-3 text-text">Edit {setName(number)}</h2>
       {isHistorical ? (
         <p className="mt-1 text-subhead text-text-secondary">This workout is finished. Saving changes its history and stats.</p>
       ) : null}

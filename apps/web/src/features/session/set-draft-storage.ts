@@ -1,5 +1,6 @@
 import type { SessionExercise, SetType } from "../../shared/api/types";
 import { formatKgValue } from "../../shared/format";
+import { previousWorkingSets } from "./previous-sets";
 
 export interface SetDraft {
   setType: SetType;
@@ -35,12 +36,11 @@ export function suggestedDraft(exercise: SessionExercise | null): SetDraft {
   const previous = exercise?.sets.at(-1);
 
   if (!previous) {
-    return {
-      ...fallbackDraft,
-      weightKg: exercise?.previousPerformance?.bestSet.weightKg
-        ? formatKgValue(exercise.previousPerformance.bestSet.weightKg)
-        : fallbackDraft.weightKg
-    };
+    // The first set starts where last time's first working set was.
+    const first = exercise ? previousWorkingSets(exercise)[0] : undefined;
+    return first
+      ? { ...fallbackDraft, weightKg: formatKgValue(first.weightKg), reps: String(first.reps), rir: String(first.rir) }
+      : fallbackDraft;
   }
 
   return {

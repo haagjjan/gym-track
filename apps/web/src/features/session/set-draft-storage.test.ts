@@ -16,7 +16,7 @@ const mutationId = "11111111-1111-4111-8111-111111111111";
 const nextMutationId = "22222222-2222-4222-8222-222222222222";
 
 describe("set draft precedence", () => {
-  it("uses previous performance for an exercise's first current-session set", () => {
+  it("starts the first set from last time's first working set", () => {
     const draft = suggestedDraft(sessionExercise({
       previousPerformance: {
         workoutId: "workout-before",
@@ -29,12 +29,16 @@ describe("set draft precedence", () => {
           reps: 7,
           rir: 1,
           setType: "working"
-        }
+        },
+        sets: [
+          { setId: "warm-up", setOrder: 1, weightKg: "40.00", reps: 12, rir: 5, setType: "warmup" },
+          { setId: "first", setOrder: 2, weightKg: "85.00", reps: 9, rir: 3, setType: "working" },
+          { setId: "set-before", setOrder: 3, weightKg: "87.50", reps: 7, rir: 1, setType: "working" }
+        ]
       }
     }));
 
-    assert.equal(draft.weightKg, "87.5");
-    assert.equal(draft.reps, "8");
+    assert.deepEqual([draft.setType, draft.weightKg, draft.reps, draft.rir], ["working", "85", "9", "3"]);
   });
 
   it("uses the latest current-session set before previous performance", () => {

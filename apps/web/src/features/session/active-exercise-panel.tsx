@@ -10,6 +10,7 @@ import { useSessionMutations } from "../../shared/api/hooks";
 import type { SessionExercise } from "../../shared/api/types";
 import Link from "next/link";
 import { IconChevronDown, IconPlus24, IconTrend } from "../../shared/ui/icons";
+import { previousWorkingSets, setName, workingSetNumbers } from "./previous-sets";
 import { SetComposer } from "./set-composer";
 import type { SetDraft } from "./set-draft-storage";
 import { SessionEditorDock } from "./session-editor-dock";
@@ -56,6 +57,7 @@ export function ActiveExercisePanel(props: ActiveExercisePanelProps): ReactNode 
   }
 
   const tracked = Boolean(props.exercise.exercise.trackingMode);
+  const numbers = workingSetNumbers(sets);
   const editingSet = sets.find((set) => set.id === props.editingSetId) ?? null;
 
   return (
@@ -93,6 +95,7 @@ export function ActiveExercisePanel(props: ActiveExercisePanelProps): ReactNode 
           {sets.map((set) => (
             <SessionSetRow
               key={set.id}
+              number={numbers.get(set.id)}
               onEdit={() => {
                 props.onNewSetOpen(false);
                 props.onEditSet(set.id);
@@ -109,10 +112,11 @@ export function ActiveExercisePanel(props: ActiveExercisePanelProps): ReactNode 
       )}
 
       {editingSet ? (
-        <SessionEditorDock key={editingSet.id} label={`Edit set ${editingSet.setOrder}`} onClose={() => props.onEditSet(null)}>
+        <SessionEditorDock key={editingSet.id} label={`Edit ${setName(numbers.get(editingSet.id))}`} onClose={() => props.onEditSet(null)}>
           <SessionSetEditor
             isHistorical={!props.canEdit}
             mutations={props.mutations}
+            number={numbers.get(editingSet.id)}
             onClose={() => props.onEditSet(null)}
             onError={props.onError}
             onSaved={() => void mark("logEditSet")}
@@ -190,7 +194,7 @@ function PreviousPerformance({ exercise }: { exercise: SessionExercise }): React
     );
   }
 
-  const previousSets = previous.sets?.length ? previous.sets : [previous.bestSet];
+  const previousSets = previousWorkingSets(exercise);
 
   return (
     <section aria-label="Previous best set" className="mt-4 overflow-hidden rounded-[var(--radius-card)] bg-surface">
@@ -219,10 +223,9 @@ function PreviousPerformance({ exercise }: { exercise: SessionExercise }): React
           <ul aria-label={`Previous sets for ${exercise.exercise.name}`} className="flex flex-wrap gap-1.5">
             {previousSets.map((set) => (
               <li
-                className={`num rounded-full px-2.5 py-1 text-footnote ${set.setType === "warmup" ? "bg-warning/12 text-text-secondary" : "bg-surface-raised text-text"}`}
+                className="num rounded-full bg-surface-raised px-2.5 py-1 text-footnote text-text"
                 key={set.setId}
               >
-                {set.setType === "warmup" ? <span className="mr-1 font-semibold text-warning">W<span className="sr-only">arm-up</span></span> : null}
                 {formatKgValue(set.weightKg)} kg × {set.reps}
               </li>
             ))}

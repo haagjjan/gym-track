@@ -74,7 +74,7 @@ test("hands-on example uses real controls and cannot pollute the account", async
   // 2. Finish. Editing a set isn't a step any more, but still works.
   await expectStep(page, "Finish the workout");
   await page.getByRole("button", { name: /20 kg × 8/ }).click();
-  const edit = page.getByRole("dialog", { name: "Edit set", exact: true });
+  const edit = page.getByRole("dialog", { name: /^Edit (set \d+|warm-up)$/ });
   await expect(edit).toBeFocused();
   await edit.getByRole("textbox", { name: /^Weight/ }).fill("22.5");
   await edit.getByRole("button", { name: "Save", exact: true }).click();
