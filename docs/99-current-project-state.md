@@ -1,7 +1,7 @@
 # Current project state
 
 A short handoff for someone (or a model) who can't look around the repository. Last updated
-2026-11-10. For the code map read [CODEBASE.md](../CODEBASE.md); for the rules read
+2026-12-28. For the code map read [CODEBASE.md](../CODEBASE.md); for the rules read
 [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Where things stand
@@ -10,8 +10,8 @@ A short handoff for someone (or a model) who can't look around the repository. L
   live in Switzerland (ADR 0022). It is self-hosted on a home server behind Cloudflare Tunnel and
   Caddy, with monitoring, alerting, encrypted off-machine backups and a public status page.
 - **Mobile apps** will be Capacitor shells around a bundled build of the web UI (ADR 0021,
-  accepted with a spike gate). Nothing native ships yet. Branch `mobile/app` (2026-11-14,
-  not merged) holds the spike and most of the app: `apps/mobile` with iOS and Android
+  accepted with a spike gate). Nothing native ships yet. Branch `mobile/app` (merged
+  into `main` on 2026-11-14) holds the spike and most of the app: `apps/mobile` with iOS and Android
   projects, token auth on the API behind `ENABLE_MOBILE_TOKEN_AUTH`, every non-admin route,
   and an outbox for sets logged offline. On the Android emulator the bundled app logs in,
   logs sets online and offline, and syncs them once; on the iOS simulator it builds and
@@ -52,8 +52,20 @@ holds all of backlog items 1–7, committed (2026-11-13):
 - A full audit of the 840 catalog exercises corrected the muscles of 125 of them
   (migration `20261113140000000_correct_exercise_muscles.sql`).
 
-None of this has shipped. Offline sync is a proposed ADR (0025), not a built client; ADRs
+Items 1–7 shipped to production on 2026-11-14 (`c954e1a`). Offline sync is a proposed ADR (0025), not a built client; ADRs
 0026 and 0027 are proposed too.
+
+Logging improvements from 2026-12-28, on `main` and not yet in production:
+
+- **Exercise lists** (picker and library) start with "Your exercises", most working sets first,
+  with set count and last date. Search understands regions ("sidedelts"). The library loads
+  past the first 100 exercises.
+- **Set logger:** warm-ups don't count in the set numbers, the "Previous best set" card lists
+  last time's working sets, and a first set starts from last time's first working set. A saved,
+  edited or deleted set counts at once, also on a slow connection.
+- **Exercise notes:** one lasting note per user and exercise (table `exercise_notes`), shown in
+  every workout. Readable offline in the phone app; editing needs a connection.
+- Opening the sign-in screen clears data loaded for the previous account.
 
 ## What the product does
 
@@ -79,6 +91,9 @@ The UX rework is done (signed off 2026-11-09). The owner's list for what comes n
    static-export and offline-sync ADRs and a spike on real phones.
 9. Testing: real-device checks plus wider automated coverage.
 10. Distribution: TestFlight, the Play closed test (12 testers, 14 days), store listings.
+
+Before the store release: swipe to remove an exercise from a workout or template, and a check of
+whether the phone app can start its offline sync twice at once.
 
 Still open from earlier:
 
