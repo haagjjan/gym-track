@@ -102,7 +102,7 @@ export function useExercisesInfinite(
       });
       appendExerciseFilters(params, options);
       const fromPhone = (): ExerciseListPayload | null => {
-        const catalog = isAppRuntime() ? readCatalog() : null;
+        const catalog = isAppRuntime() ? readCatalog(outboxUser()) : null;
         if (!catalog) return null;
         const items = filterCatalog(catalog, options, outboxUser());
         return { items: items.slice(pageParam, pageParam + EXERCISE_PAGE_SIZE), pagination: { total: items.length, limit: EXERCISE_PAGE_SIZE, offset: pageParam } };

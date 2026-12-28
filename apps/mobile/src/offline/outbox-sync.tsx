@@ -84,7 +84,7 @@ export function OutboxSync(): ReactNode {
       const user = cachedUser();
 
       // Keep the phone's copy of the exercise list fresh for offline use.
-      if (user && await hasAppSession()) void refreshCatalog().catch(() => undefined);
+      if (user && await hasAppSession()) void refreshCatalog(user.id).catch(() => undefined);
 
       if (flushing || !user || waitingOps(user.id).every((op) => op.failedReason) || !(await hasAppSession())) {
         return;

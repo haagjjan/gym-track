@@ -7,7 +7,7 @@ import { normalizeExercise } from "./normalize-exercise";
 import { queryKeys } from "./query-keys";
 import { readCatalog } from "../offline/exercise-catalog";
 import { overlayWorkout } from "../offline/outbox-overlay";
-import { enqueueOp, isLocalId, newLocalId, readOutbox, resolveId } from "../offline/outbox-store";
+import { enqueueOp, isLocalId, newLocalId, outboxUser, readOutbox, resolveId } from "../offline/outbox-store";
 import { runOrQueue } from "../offline/use-outbox";
 import type {
   CreateExerciseInput,
@@ -163,7 +163,7 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
 
 /** Looks an exercise up in the lists the phone already loaded. */
 function findCachedExercise(queryClient: QueryClient, exerciseId: string): Exercise | null {
-  const fromCatalog = readCatalog()?.find((item) => item.id === exerciseId);
+  const fromCatalog = readCatalog(outboxUser())?.find((item) => item.id === exerciseId);
   if (fromCatalog) return normalizeExercise(fromCatalog);
   for (const [, data] of queryClient.getQueriesData<unknown>({ predicate: (query) => String(query.queryKey[0]).startsWith("exercise") })) {
     const pages = (data as { pages?: { items?: Exercise[] }[] } | null)?.pages;

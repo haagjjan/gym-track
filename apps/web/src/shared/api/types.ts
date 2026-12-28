@@ -22,6 +22,8 @@ export interface Exercise {
   secondaryMuscleGroups: MuscleGroup[];
   muscleGroups: ExerciseMuscleGroup[];
   muscleRegions?: ExerciseMuscleGroup[];
+  /** In exercise lists only: working sets (or cardio entries) this user has logged. */
+  history?: { setCount: number; lastDoneAt: string };
   createdByUserId: string | null;
   createdAt: string;
   updatedAt: string;

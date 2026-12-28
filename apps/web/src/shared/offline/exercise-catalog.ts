@@ -1,5 +1,6 @@
 import { apiFetch } from "../api/client";
 import type { Exercise } from "../api/types";
+import { outboxUser } from "./outbox-store";
 
 /**
  * A copy of the whole exercise list on the phone, so exercises can be searched
@@ -8,6 +9,7 @@ import type { Exercise } from "../api/types";
 export interface CatalogFilters {
   search?: string;
   muscleGroupIds?: string[];
+  muscleRegionIds?: string[];
   equipment?: string;
   exerciseType?: string;
   ownership?: string;
@@ -42,46 +44,63 @@ const browserStorage: CatalogStorage = {
 };
 
 let storage: CatalogStorage = browserStorage;
-let cached: { raw: string | null; items: Exercise[] | null; savedAt: number } | null = null;
+interface CatalogCopy {
+  items: Exercise[] | null;
+  savedAt: number;
+  /** Whose set counts the copy holds. */
+  userId: string | null;
+}
+
+let cached: (CatalogCopy & { raw: string | null }) | null = null;
 
 export function setCatalogStorage(next: CatalogStorage): void {
   storage = next;
   cached = null;
 }
 
-function load(): { items: Exercise[] | null; savedAt: number } {
+function load(): CatalogCopy {
   const raw = storage.read();
 
   if (cached?.raw === raw) return cached;
 
   try {
-    const parsed = JSON.parse(raw ?? "null") as { items?: Exercise[]; savedAt?: number } | null;
-    cached = { raw, items: Array.isArray(parsed?.items) ? parsed.items : null, savedAt: parsed?.savedAt ?? 0 };
+    const parsed = JSON.parse(raw ?? "null") as { items?: Exercise[]; savedAt?: number; userId?: string } | null;
+    cached = { raw, items: Array.isArray(parsed?.items) ? parsed.items : null, savedAt: parsed?.savedAt ?? 0, userId: parsed?.userId ?? null };
   } catch {
-    cached = { raw, items: null, savedAt: 0 };
+    cached = { raw, items: null, savedAt: 0, userId: null };
   }
 
   return cached;
 }
 
-export function readCatalog(): Exercise[] | null {
-  return load().items;
+/** The phone's copy. Another person's set counts are left out. */
+export function readCatalog(userId: string | null): Exercise[] | null {
+  const copy = load();
+  if (!copy.items || (userId !== null && copy.userId === userId)) return copy.items;
+  return copy.items.map((exercise) => {
+    const shared = { ...exercise };
+    delete shared.history;
+    return shared;
+  });
 }
 
-/** Downloads the full list when the copy is missing or older than a day. */
-export async function refreshCatalog(now = Date.now()): Promise<void> {
-  if (now - load().savedAt < MAX_AGE_MS) return;
+/** Downloads the full list when the copy is missing, older than a day or someone else's. */
+export async function refreshCatalog(userId: string, now = Date.now()): Promise<void> {
+  const copy = load();
+  if (copy.userId === userId && now - copy.savedAt < MAX_AGE_MS) return;
 
   const items: Exercise[] = [];
 
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const page = await apiFetch<{ items: Exercise[]; pagination: { total: number } }>(`/api/exercises?limit=${PAGE_SIZE}&offset=${offset}`);
+    // Someone else signed in meanwhile: these counts could be theirs.
+    if (outboxUser() !== userId) return;
     items.push(...page.items);
 
     if (page.items.length === 0 || items.length >= page.pagination.total) break;
   }
 
-  storage.write(JSON.stringify({ savedAt: now, items }));
+  storage.write(JSON.stringify({ savedAt: now, userId, items }));
 }
 
 function matchesMode(exercise: Exercise, mode: string | undefined): boolean {
@@ -91,24 +110,62 @@ function matchesMode(exercise: Exercise, mode: string | undefined): boolean {
   return mode === "strength" ? own !== "cardio" : own === mode;
 }
 
+type Rank = (exercise: Exercise) => number | string;
+
 /** The same filters the API applies, on the phone's copy. */
 export function filterCatalog(items: readonly Exercise[], filters: CatalogFilters, userId: string | null = null): Exercise[] {
   const search = filters.search?.trim().toLowerCase() ?? "";
-  const muscles = new Set(filters.muscleGroupIds ?? []);
+  const groups = new Set(filters.muscleGroupIds ?? []);
+  const regions = filters.muscleRegionIds ?? [];
   const field = (value: string | null, wanted: string | undefined): boolean =>
     !wanted || (wanted === "unspecified" ? value === null : value === wanted);
-  const muscleName = (exercise: Exercise): string => exercise.primaryMuscleGroup?.name ?? "";
-  const key = (exercise: Exercise): string =>
-    filters.sort === "muscle" ? muscleName(exercise)
-      : filters.sort === "equipment" ? exercise.equipment ?? "~"
-        : filters.sort === "type" ? exercise.exerciseType ?? "~"
-          : "";
+  const ranks = sortRanks(filters.sort, search, regions);
 
   return items
-    .filter((exercise) => !search || exercise.name.toLowerCase().includes(search) || exercise.muscleGroups.some((muscle) => muscle.name.toLowerCase().includes(search)))
-    .filter((exercise) => muscles.size === 0 || exercise.muscleGroups.some((muscle) => muscles.has(muscle.id)))
+    .filter((exercise) => !search || exercise.name.toLowerCase().includes(search) || (exercise.equipment ?? "").toLowerCase().includes(search) || matchesMuscleName(exercise, search))
+    .filter((exercise) => groups.size === 0 || exercise.muscleGroups.some((muscle) => groups.has(muscle.id)))
+    .filter((exercise) => regions.every((id) => (exercise.muscleRegions ?? []).some((region) => region.id === id)))
     .filter((exercise) => field(exercise.equipment, filters.equipment) && field(exercise.exerciseType, filters.exerciseType))
     .filter((exercise) => matchesMode(exercise, filters.trackingMode))
     .filter((exercise) => !filters.ownership || (filters.ownership === "editable") === (exercise.createdByUserId !== null && exercise.createdByUserId === userId))
-    .sort((left, right) => key(left).localeCompare(key(right)) || left.name.localeCompare(right.name));
+    .sort((left, right) => compareRanks(ranks, left, right) || left.name.localeCompare(right.name));
+}
+
+function sortRanks(sort: string | undefined, search: string, regions: readonly string[]): Rank[] {
+  if (sort === "muscle") return [(exercise) => exercise.primaryMuscleGroup?.name ?? ""];
+  if (sort === "equipment") return [(exercise) => exercise.equipment ?? "~"];
+  if (sort === "type") return [(exercise) => exercise.exerciseType ?? "~"];
+  if (sort !== "history") return [];
+
+  // Same order as the API: how well it matches, done or not, then most sets and latest.
+  const strength: Rank = (exercise) => {
+    const name = exercise.name.toLowerCase();
+    if (!search || name === search) return 0;
+    return name.includes(search) || matchesMuscleName(exercise, search, true) ? 1 : 2;
+  };
+  return [
+    strength,
+    (exercise) => exercise.history ? 0 : 1,
+    (exercise) => regions.length === 0 || (exercise.muscleRegions ?? []).some((region) => region.role === "PRIMARY" && regions.includes(region.id)) ? 0 : 1,
+    (exercise) => -(exercise.history?.setCount ?? 0),
+    (exercise) => -Date.parse(exercise.history?.lastDoneAt ?? "1970-01-01")
+  ];
+}
+
+function compareRanks(ranks: readonly Rank[], left: Exercise, right: Exercise): number {
+  for (const rank of ranks) {
+    const [a, b] = [rank(left), rank(right)];
+    const order = typeof a === "string" ? a.localeCompare(String(b)) : a - Number(b);
+    if (order !== 0) return order;
+  }
+  return 0;
+}
+
+/** Muscle groups by name; finer regions also without spaces, so "sidedelts" works. */
+function matchesMuscleName(exercise: Exercise, search: string, primaryOnly = false): boolean {
+  const counts = (muscle: { role: string }): boolean => !primaryOnly || muscle.role === "PRIMARY";
+  if (exercise.muscleGroups.some((muscle) => counts(muscle) && muscle.name.toLowerCase().includes(search))) return true;
+  const compact = search.replace(/[^a-z0-9]/g, "");
+  return compact.length >= 3 && (exercise.muscleRegions ?? []).some((region) =>
+    counts(region) && region.name.toLowerCase().replace(/[^a-z0-9]/g, "").includes(compact));
 }

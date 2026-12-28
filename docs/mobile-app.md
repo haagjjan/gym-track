@@ -142,7 +142,8 @@ Stage 2 of ADR 0025:
   "Waiting to sync". A change the server refuses stays on the phone and shows a notice with
   "Try again".
 - The exercise list is copied to the phone once a day (`shared/offline/exercise-catalog.ts`),
-  so the picker searches it offline.
+  so the picker searches it offline. It includes the person's set counts, up to a day old, and
+  belongs to that person: anyone else on the phone sees the list without counts.
 - The queue, the exercise copy, the cached screens and the cached user are stored in a
   SQLite file in the app's data folder (`apps/mobile/src/offline/device-store.ts`), which
   the system does not clear. A desktop browser uses web storage instead.
