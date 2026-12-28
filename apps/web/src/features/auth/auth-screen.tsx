@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { ProviderButtons } from "./provider-buttons";
@@ -62,6 +63,7 @@ export function AuthScreen({
   registrationEnabled?: boolean;
 }): ReactNode {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const details = copy[mode];
   const [isPending, setIsPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -86,6 +88,12 @@ export function AuthScreen({
     if (adult) adult.checked = draft.adult;
     if (policies) policies.checked = draft.policies;
   }, [mode]);
+
+  // Nobody is signed in here, after signing out or an expired session. Drop what
+  // was loaded, so the next account never sees the previous one's data.
+  useEffect(() => {
+    queryClient.clear();
+  }, [queryClient]);
 
   useEffect(() => {
     setIsHydrated(true);
