@@ -6,6 +6,7 @@ import type { AuthService } from "../auth/auth.service.js";
 import {
   createExerciseRequestSchema,
   exerciseNameSuggestionsQuerySchema,
+  exerciseNoteRequestSchema,
   exerciseParamsSchema,
   listExercisesQuerySchema,
   mergeExerciseRequestSchema,
@@ -142,6 +143,18 @@ export async function registerExerciseRoutes(
     }
 
     return reply.send({ data: { exercise: result.value } });
+  });
+
+  server.patch("/api/v1/exercises/:exerciseId/note", async (request, reply) => {
+    const user = await authenticateRequest(request, reply, options);
+    if (!user) return;
+    const params = exerciseParamsSchema.safeParse(request.params);
+    if (!params.success) return sendValidationError(reply, params.error);
+    const body = exerciseNoteRequestSchema.safeParse(request.body);
+    if (!body.success) return sendValidationError(reply, body.error);
+    const saved = await options.exerciseService.saveNote(user.id, params.data.exerciseId, body.data.note);
+    if (!saved) return sendExerciseError(reply, "exercise_not_found");
+    return reply.send({ data: { note: body.data.note } });
   });
 
   server.post("/api/v1/exercises/:exerciseId/merge", async (request, reply) => {

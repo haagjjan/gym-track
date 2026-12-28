@@ -46,6 +46,8 @@ export interface ExerciseService {
     sourceExerciseId: string,
     input: MergeExerciseRequest
   ): Promise<ExerciseResult<ExerciseMergeSummary>>;
+  /** False when the exercise doesn't exist. */
+  saveNote(userId: string, exerciseId: string, note: string | null): Promise<boolean>;
 }
 
 interface ExerciseServiceOptions {
@@ -126,6 +128,7 @@ export function createExerciseService(options: ExerciseServiceOptions): Exercise
         exerciseId,
         input
       ),
+    saveNote: (userId, exerciseId, note) => options.repository.saveNote(userId, exerciseId, note, now()),
     mergeExercises: (userId, sourceExerciseId, input) =>
       mergeExercisesMutation(
         { repository: options.repository, now, extendedTracking: options.extendedTracking ?? false },

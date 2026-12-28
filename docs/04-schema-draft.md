@@ -53,6 +53,20 @@ Index on `user_id` supports listing and unlinking. Migration
 `20261115090000000_add_user_identities.sql` also makes `users.password_hash` nullable.
 Rollback refuses to restore NOT NULL while passwordless accounts exist.
 
+### `exercise_notes`
+
+One private note per user and exercise ("Seat height 4"), separate from set notes.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `user_id` | `uuid` | Primary key part, FK to `users.id`, ON DELETE CASCADE |
+| `exercise_id` | `uuid` | Primary key part, FK to `exercises.id`, ON DELETE CASCADE; indexed |
+| `note` | `text` | Required, not blank; the API caps input at 2,000 characters |
+| `updated_at` | `timestamptz` | Required, default now() |
+
+An empty note is a missing row. Migration `20261228120000000_add_exercise_notes.sql`; rollback
+drops the table and its notes.
+
 ### `user_sessions`
 
 Stores API-managed login sessions used by browser cookies.

@@ -31,6 +31,7 @@ interface WorkoutPayload {
       id: string;
       exercise: {
         name: string;
+        note?: string;
         muscleGroups: Array<{
           id: string;
           role: "PRIMARY" | "SECONDARY";
@@ -676,6 +677,7 @@ describe("workout API database flow", { skip: databaseUrl ? false : "INTEGRATION
 
       assert.equal(invalidPatch.statusCode, 422);
 
+      await saveNote(server, user.cookie, duplicateExerciseId, "Seat height 4");
       const merged = await server.inject({
         method: "POST",
         url: `/api/v1/exercises/${duplicateExerciseId}/merge`,
@@ -708,6 +710,7 @@ describe("workout API database flow", { skip: databaseUrl ? false : "INTEGRATION
       const detail = await getWorkout(server, user.cookie, workoutId);
 
       assert.equal(detail.exercises[0]?.exercise.name, `${exercisePrefix}${tag} Target`);
+      assert.equal(detail.exercises[0]?.exercise.note, "Seat height 4", "the note moves along with a merge");
       const templateAfterMerge = await server.inject({
         method: "GET",
         url: `/api/v1/workout-templates/${templateId}`,
@@ -1205,7 +1208,8 @@ describe("workout API database flow", { skip: databaseUrl ? false : "INTEGRATION
     try {
       const tag = `${Date.now()}_${process.pid}_solo`;
       const member = await signup(server, tag);
-      await createExercise(server, member.cookie, `${tag} Solo`);
+      const soloExerciseId = await createExercise(server, member.cookie, `${tag} Solo`);
+      await saveNote(server, member.cookie, soloExerciseId, "Seat height 4");
 
       const scheduled = await server.inject({
         method: "POST",
@@ -1224,6 +1228,10 @@ describe("workout API database flow", { skip: databaseUrl ? false : "INTEGRATION
       );
       assert.equal(
         await db.selectFrom("users").select("id").where("id", "=", member.userId).executeTakeFirst(),
+        undefined
+      );
+      assert.equal(
+        await db.selectFrom("exercise_notes").select("note").where("user_id", "=", member.userId).executeTakeFirst(),
         undefined
       );
 
@@ -1844,4 +1852,14 @@ async function cleanupUserData(db: Kysely<AppDatabase>, userIds: string[]): Prom
   await db.deleteFrom("auth_action_tokens").where("user_id", "in", userIds).execute();
   await db.deleteFrom("app_events").where("user_id", "in", userIds).execute();
   await db.deleteFrom("users").where("id", "in", userIds).execute();
+}
+
+async function saveNote(server: FastifyInstance, cookie: string, exerciseId: string, note: string): Promise<void> {
+  const response = await server.inject({
+    method: "PATCH",
+    url: `/api/v1/exercises/${exerciseId}/note`,
+    cookies: authCookies(cookie),
+    payload: { note }
+  });
+  assert.equal(response.statusCode, 200);
 }

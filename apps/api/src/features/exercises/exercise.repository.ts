@@ -1,6 +1,7 @@
 import { sql, type Kysely } from "kysely";
 import type { AppDatabase } from "../../db/database.js";
 import { mergeExerciseHistory } from "./exercise-merge.repository.js";
+import { saveExerciseNote } from "./exercise-notes.repository.js";
 import {
   countExerciseRows,
   exerciseSelection,
@@ -36,6 +37,8 @@ export interface ExerciseRecord {
   secondaryMuscleGroups: MuscleGroupRecord[];
   /** Present only in lists, for exercises the requesting user has done. */
   history?: ExerciseHistory;
+  /** The requesting user's own note, in lists and workouts. */
+  note?: string;
   createdByUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -114,6 +117,7 @@ export interface ExerciseRepository {
   createExercise(input: NewExercise): Promise<CreateExerciseResult>;
   restoreExercise(input: RestoreExerciseInput): Promise<ExerciseRecord>;
   updateExercise(input: RestoreExerciseInput): Promise<ExerciseRecord | null>;
+  saveNote(userId: string, exerciseId: string, note: string | null, now: Date): Promise<boolean>;
   mergeExerciseHistory(
     userId: string,
     sourceExerciseId: string,
@@ -289,6 +293,7 @@ export function createExerciseRepository(db: Kysely<AppDatabase>): ExerciseRepos
 
       return findExerciseByIdOrThrow(db, input.id);
     },
+    saveNote: (userId, exerciseId, note, now) => saveExerciseNote(db, userId, exerciseId, note, now),
     async mergeExerciseHistory(userId, sourceExerciseId, targetExerciseId, mergedAt) {
       return mergeExerciseHistory(db, userId, sourceExerciseId, targetExerciseId, mergedAt);
     }

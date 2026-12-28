@@ -22,6 +22,7 @@ export interface ExerciseShape {
   muscleGroups: ExerciseMuscleGroupShape[];
   muscleRegions?: ExerciseMuscleGroupShape[];
   history?: { setCount: number; lastDoneAt: string };
+  note?: string;
   createdByUserId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -63,6 +64,7 @@ export function toExerciseShape(record: ExerciseRecord): ExerciseShape {
       }))
     ],
     ...(record.history ? { history: { setCount: record.history.setCount, lastDoneAt: record.history.lastDoneAt.toISOString() } } : {}),
+    ...(record.note ? { note: record.note } : {}),
     createdByUserId: record.createdByUserId,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString()

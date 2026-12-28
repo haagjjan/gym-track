@@ -43,6 +43,7 @@ interface SessionExerciseShape {
     secondaryMuscleGroups: MuscleGroupShape[];
     muscleRegions?: Array<MuscleGroupShape & { role: "PRIMARY" | "SECONDARY" }>;
     muscleGroups: Array<MuscleGroupShape & { role: "PRIMARY" | "SECONDARY" }>;
+    note?: string;
   };
   sets: WorkoutSetShape[];
   previousPerformance: {

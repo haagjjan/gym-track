@@ -142,6 +142,14 @@ class FakeExerciseService implements ExerciseService {
     return this.createResult;
   }
 
+  public noteCall: { userId: string; exerciseId: string; note: string | null } | null = null;
+  public noteSaved = true;
+
+  public async saveNote(userId: string, exerciseId: string, note: string | null): Promise<boolean> {
+    this.noteCall = { userId, exerciseId, note };
+    return this.noteSaved;
+  }
+
   public async mergeExercises(
     userId: string,
     sourceExerciseId: string,
@@ -423,6 +431,20 @@ describe("exercise routes", () => {
 
     assert.equal(response.statusCode, 422);
     assert.equal(response.json().error.code, "VALIDATION_ERROR");
+  });
+
+  it("saves, trims and clears an exercise note", async () => {
+    const service = new FakeExerciseService();
+    const server = await buildExerciseServer(service);
+    const send = (payload: object, id = exercise.id) => server.inject({ method: "PATCH", url: `/api/v1/exercises/${id}/note`, payload });
+
+    assert.deepEqual((await send({ note: "  Seat height 4 " })).json(), { data: { note: "Seat height 4" } });
+    assert.deepEqual(service.noteCall, { userId: "user-1", exerciseId: exercise.id, note: "Seat height 4" });
+    assert.deepEqual((await send({ note: "  " })).json(), { data: { note: null } });
+    assert.equal((await send({ note: "x".repeat(2_001) })).statusCode, 422);
+    assert.equal((await send({})).statusCode, 422);
+    service.noteSaved = false;
+    assert.equal((await send({ note: "Seat height 4" })).statusCode, 404);
   });
 
   it("merges an exercise and returns the merge summary", async () => {

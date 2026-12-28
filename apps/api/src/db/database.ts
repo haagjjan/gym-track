@@ -302,6 +302,13 @@ interface UserIdentitiesTable {
   created_at: TimestampColumn;
 }
 
+interface ExerciseNotesTable {
+  user_id: string;
+  exercise_id: string;
+  note: string;
+  updated_at: TimestampColumn;
+}
+
 export interface AppDatabase {
   user_identities: UserIdentitiesTable;
   timed_sets: TimedSetsTable;
@@ -316,6 +323,7 @@ export interface AppDatabase {
   campaign_targets: CampaignTargetsTable;
   exercise_muscle_groups: ExerciseMuscleGroupsTable;
   exercise_muscle_regions: ExerciseMuscleRegionsTable;
+  exercise_notes: ExerciseNotesTable;
   exercise_secondary_muscles: ExerciseSecondaryMusclesTable;
   exercises: ExercisesTable;
   erasure_tombstones: ErasureTombstonesTable;

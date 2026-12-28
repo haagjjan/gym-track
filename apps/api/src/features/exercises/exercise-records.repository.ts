@@ -48,6 +48,12 @@ export async function listExerciseRows(
     .leftJoin(exerciseHistoryFor(filters.userId).as("history"), "history.exerciseId", "exercises.id")
     .select(exerciseSelection)
     .select(["history.setCount as setCount", "history.lastDoneAt as lastDoneAt"])
+    .select((eb) => eb
+      .selectFrom("exercise_notes")
+      .select("exercise_notes.note")
+      .whereRef("exercise_notes.exercise_id", "=", "exercises.id")
+      .where("exercise_notes.user_id", "=", filters.userId ?? null)
+      .as("note"))
     .where("exercises.deleted_at", "is", null)
     .$if(!filters.includeTracked, (builder) => builder.where("exercises.tracking_mode", "=", "reps"))
     .$if(filters.trackingMode === "strength", (builder) => builder.where("exercises.tracking_mode", "<>", "cardio"))
@@ -267,6 +273,7 @@ type ExerciseRow = {
   primaryMuscleGroupSortOrder: number;
   setCount?: number | null;
   lastDoneAt?: Date | null;
+  note?: string | null;
 };
 
 export function toExerciseRecord(
@@ -292,6 +299,7 @@ export function toExerciseRecord(
     primaryMuscleGroups,
     secondaryMuscleGroups,
     ...(row.setCount && row.lastDoneAt ? { history: { setCount: row.setCount, lastDoneAt: row.lastDoneAt } } : {}),
+    ...(row.note ? { note: row.note } : {}),
     createdByUserId: row.createdByUserId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt

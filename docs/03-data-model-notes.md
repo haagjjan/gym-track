@@ -95,7 +95,7 @@ Draft rules for the first schema pass. These notes capture business rules and da
 
 - Workout/template facet filters use one correlated exercise match: a single contained exercise must satisfy all selected muscles, equipment, and type.
 - Workout all-time summaries are computed over all non-deleted workouts and are independent of result pagination and active filters.
-- Exercise merges change only the requesting user's workout and template references. A personal source exercise is retired only when no active workout or template references remain for any user.
+- Exercise merges change only the requesting user's workout and template references, and their exercise note. If both exercises have a different note, the target keeps both, one below the other. A personal source exercise is retired only when no active workout or template references remain for any user.
 - Unfinished new-set drafts use browser `localStorage` and are keyed by user, workout, and exercise. A versioned envelope holds `savedAt`, the logical action's `clientMutationId`, and the draft; each edit starts a new maximum 24-hour retention window.
 - Malformed, expired, future-dated, and legacy unversioned envelopes are deleted. The mutation ID survives failed save attempts and is replaced only after success or explicit abandonment.
 - Drafts are cleared after set save, explicit discard/cancellation, workout completion/deletion, account deletion, explicit device-data clearing, or expiry. They never enter analytics or account export.

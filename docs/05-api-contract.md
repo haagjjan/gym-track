@@ -1097,6 +1097,7 @@ Behavior:
 - Muscle, equipment, type, and ownership filters compose before pagination; response items remain unique and pagination `total` reflects the filtered result.
 - `ownership=editable` matches `created_by_user_id = authenticated user`. `ownership=readOnly` matches system exercises (`created_by_user_id IS NULL`) and exercises created by another user.
 - An item carries `history: { setCount, lastDoneAt }` when the authenticated user has done the exercise: working sets, timed working sets and cardio entries from their finished, not deleted workouts. It is absent otherwise, and only this list returns it.
+- An item carries `note` when the authenticated user has saved one for the exercise.
 - `sort=history` puts done exercises first, by `setCount`, then `lastDoneAt`, then name. With `muscleRegionIds`, exercises that train a selected region as a primary muscle lead among the done ones. While searching, done exercises lead only among similar matches: the exact name, then alias, name or primary muscle, then typos, secondary muscles and equipment.
 - `createdByUserId` continues to let the web explain why an exercise is read-only.
 
@@ -1570,6 +1571,10 @@ Returns at most five selectable existing exercises for creation-time reuse using
 ### `GET|PATCH /api/v1/users/me/preferences`
 
 Returns or updates `{ "volumeHeatCeiling": 20 }`. PATCH requires a whole number from 5 through 50.
+
+### `PATCH /api/v1/exercises/:exerciseId/note`
+
+Saves the authenticated user's one note for an exercise: `{ "note": "Seat height 4" }`, at most 2,000 characters, trimmed. `null` or empty text removes it. Returns `{ "note": string | null }`. Works for every exercise the user can see, including retired ones; an unknown exercise returns `404 EXERCISE_NOT_FOUND`. The exercise list and the workout detail carry the note as `exercise.note`; it is absent when there is none. The account export lists notes under `exerciseNotes`.
 
 ### Exercise merge result
 

@@ -69,6 +69,10 @@ class FakeExerciseRepository implements ExerciseRepository {
     return this.activeExercisesById.get(exerciseId) ?? null;
   }
 
+  public async saveNote(): Promise<boolean> {
+    return true;
+  }
+
   public async mergeExerciseHistory(
     userId: string,
     sourceExerciseId: string,

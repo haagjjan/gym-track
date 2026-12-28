@@ -1,3 +1,4 @@
+import { findExerciseNotes } from "../exercises/exercise-notes.repository.js";
 import { findExerciseRegions } from "../exercises/exercise-regions.repository.js";
 import { trackedMode } from "./workout-logging.repository.helpers.js";
 import type { Kysely } from "kysely";
@@ -46,6 +47,7 @@ export interface WorkoutSessionExerciseRecord {
     secondaryMuscleGroups: WorkoutMuscleGroupRecord[];
     muscleRegions?: Array<WorkoutMuscleGroupRecord & { role: "PRIMARY" | "SECONDARY" }>;
     muscleGroups: Array<WorkoutMuscleGroupRecord & { role: "PRIMARY" | "SECONDARY" }>;
+    note?: string;
   };
   sets: WorkoutSetRecord[];
   previousPerformance: PreviousPerformanceRecord | null;
@@ -78,10 +80,12 @@ export async function findWorkoutDetail(
     currentWorkoutStartedAt: workout.startedAt,
     exerciseIds: exercises.map((exercise) => exercise.exercise.id)
   });
+  const notes = await findExerciseNotes(db, userId, exercises.map((exercise) => exercise.exercise.id));
   return {
     ...toWorkoutSessionRecord(workout),
     exercises: exercises.map((exercise) => ({
       ...exercise,
+      exercise: { ...exercise.exercise, ...(notes.has(exercise.exercise.id) ? { note: notes.get(exercise.exercise.id)! } : {}) },
       sets: setsByExerciseId.get(exercise.id) ?? [],
       previousPerformance: previousPerformances.get(exercise.exercise.id) ?? null
     }))

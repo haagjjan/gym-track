@@ -82,6 +82,11 @@ export const mergeExerciseRequestSchema = z.object({
   targetExerciseId: z.string().uuid()
 });
 
+/** Empty text removes the note. */
+export const exerciseNoteRequestSchema = z.object({
+  note: z.string().trim().max(2_000).nullable().transform((value) => value || null)
+});
+
 export type ListExercisesQuery = z.infer<typeof listExercisesQuerySchema>;
 export type CreateExerciseRequest = z.infer<typeof createExerciseRequestSchema>;
 export type UpdateExerciseRequest = z.infer<typeof updateExerciseRequestSchema>;

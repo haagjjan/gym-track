@@ -96,7 +96,7 @@ export function createUserAccountRepository(db: Kysely<AppDatabase>): UserAccoun
       return row ? { version: row.version, steps: parseSteps(row.steps) } : null;
     },
     async exportAccount(userId) {
-      const [profile, loginHistory, workouts, sessionExercises, sets, templates, templateExercises, customExercises, events, access, messages, timedSets, cardioEntries] = await Promise.all([
+      const [profile, loginHistory, workouts, sessionExercises, sets, templates, templateExercises, customExercises, events, access, messages, timedSets, cardioEntries, exerciseNotes] = await Promise.all([
         db.selectFrom("users").select([
           "id", "email", "username", "email_verified_at as emailVerifiedAt", "role", "account_status as accountStatus",
           "beta_cohort as betaCohort", "volume_heat_ceiling as volumeHeatCeiling", "functional_storage_enabled as functionalStorageEnabled",
@@ -127,8 +127,10 @@ export function createUserAccountRepository(db: Kysely<AppDatabase>): UserAccoun
         db.selectFrom("timed_sets").innerJoin("workout_sessions", "workout_sessions.id", "timed_sets.workout_session_id")
           .selectAll("timed_sets").where("workout_sessions.user_id", "=", userId).execute(),
         db.selectFrom("cardio_entries").innerJoin("workout_sessions", "workout_sessions.id", "cardio_entries.workout_session_id")
-          .selectAll("cardio_entries").where("workout_sessions.user_id", "=", userId).execute()
-
+          .selectAll("cardio_entries").where("workout_sessions.user_id", "=", userId).execute(),
+        db.selectFrom("exercise_notes").innerJoin("exercises", "exercises.id", "exercise_notes.exercise_id")
+          .select(["exercise_id as exerciseId", "exercises.name as exerciseName", "note", "exercise_notes.updated_at as updatedAt"])
+          .where("user_id", "=", userId).execute()
       ]);
       return {
         timedSets,
@@ -142,6 +144,7 @@ export function createUserAccountRepository(db: Kysely<AppDatabase>): UserAccoun
         templates,
         templateExercises,
         customExercises,
+        exerciseNotes,
         productEvents: events,
         betaAccess: access,
         messages,

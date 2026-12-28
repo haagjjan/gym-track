@@ -1,5 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 import type { AppDatabase } from "../../db/database.js";
+import { mergeExerciseNotes } from "./exercise-notes.repository.js";
 import type { MergeExerciseHistoryResult } from "./exercise.repository.js";
 
 export async function mergeExerciseHistory(
@@ -62,6 +63,8 @@ export async function mergeExerciseHistory(
         .where("id", "in", templateExerciseIds)
         .execute();
     }
+
+    await mergeExerciseNotes(trx, userId, sourceExerciseId, targetExerciseId, mergedAt);
 
     const source = await trx
       .selectFrom("exercises")
