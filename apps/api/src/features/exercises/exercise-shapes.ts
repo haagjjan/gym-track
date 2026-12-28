@@ -21,6 +21,7 @@ export interface ExerciseShape {
   secondaryMuscleGroups: MuscleGroupShape[];
   muscleGroups: ExerciseMuscleGroupShape[];
   muscleRegions?: ExerciseMuscleGroupShape[];
+  history?: { setCount: number; lastDoneAt: string };
   createdByUserId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -61,6 +62,7 @@ export function toExerciseShape(record: ExerciseRecord): ExerciseShape {
         role: "SECONDARY" as const
       }))
     ],
+    ...(record.history ? { history: { setCount: record.history.setCount, lastDoneAt: record.history.lastDoneAt.toISOString() } } : {}),
     createdByUserId: record.createdByUserId,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString()

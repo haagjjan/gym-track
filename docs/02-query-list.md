@@ -83,7 +83,8 @@ The database schema, constraints, and indexes will be designed to support these 
 
 ### Q12. List selectable exercises
 - Filter: shared global exercise library, excluding deleted exercises
-- Output: exercise_id, name, primary muscle group, optional secondary muscle group, equipment(optional), exercise type (isolation/compound)
+- Output: exercise_id, name, primary muscle group, optional secondary muscle group, equipment(optional), exercise type (isolation/compound), and for exercises the user has done their set count and last date
+- Order: name, muscle, equipment, type, or most done by this user
 
 ### Q13. Add exercise to shared library
 - Input: user_id (for audit), name, one or more primary muscle groups, optional secondary muscle groups

@@ -18,7 +18,7 @@ export const listExercisesQuerySchema = z.object({
   ownership: z.enum(["editable", "readOnly"]).optional(),
   /** `strength` is everything except cardio: weight-and-reps plus time. */
   trackingMode: z.enum(["reps", "time", "cardio", "strength"]).optional(),
-  sort: z.enum(["name", "muscle", "equipment", "type"]).optional(),
+  sort: z.enum(["name", "muscle", "equipment", "type", "history"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0)
 });

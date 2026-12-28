@@ -6,7 +6,15 @@ import type {
   MuscleGroupRecord
 } from "./exercise.repository.js";
 
+import { exerciseHistoryFor } from "./exercise-history.repository.js";
 import { findExerciseRegions, regionPredicate, regionSortOrder } from "./exercise-regions.repository.js";
+import {
+  exerciseSearchPredicate,
+  regionFilterStrength,
+  searchMatchStrength,
+  searchRelevance,
+  searchSimilarity
+} from "./exercise-search.js";
 
 export const exerciseSelection = [
   "exercises.id as id",
@@ -37,7 +45,9 @@ export async function listExerciseRows(
   let query = db
     .selectFrom("exercises")
     .innerJoin("muscle_groups", "muscle_groups.id", "exercises.primary_muscle_group_id")
+    .leftJoin(exerciseHistoryFor(filters.userId).as("history"), "history.exerciseId", "exercises.id")
     .select(exerciseSelection)
+    .select(["history.setCount as setCount", "history.lastDoneAt as lastDoneAt"])
     .where("exercises.deleted_at", "is", null)
     .$if(!filters.includeTracked, (builder) => builder.where("exercises.tracking_mode", "=", "reps"))
     .$if(filters.trackingMode === "strength", (builder) => builder.where("exercises.tracking_mode", "<>", "cardio"))
@@ -52,21 +62,6 @@ export async function listExerciseRows(
     )
     .$if(filters.search !== undefined, (builder) =>
       builder.where(exerciseSearchPredicate(filters))
-    )
-    .$if(filters.search !== undefined, (builder) =>
-      builder.orderBy(sql<number>`case
-        when lower(exercises.name) = ${filters.search?.toLowerCase()} then 0
-        when ${aliasNamePredicate(filters.searchAliases)} then 1
-        when lower(exercises.name) like ${`${filters.search?.toLowerCase()}%`} then 2
-        when lower(exercises.name) like ${`%${filters.search?.toLowerCase()}%`} then 3
-        when similarity(lower(exercises.name), ${filters.search?.toLowerCase()}) >= ${searchSimilarityThreshold(filters.search ?? "")} then 4
-        else 5 end`)
-    )
-    .$if(filters.search !== undefined, (builder) =>
-      builder.orderBy(
-        sql<number>`similarity(lower(exercises.name), ${filters.search?.toLowerCase()})`,
-        "desc"
-      )
     );
 
   for (const id of filters.muscleRegionIds ?? []) query = query.where(regionPredicate(sql.ref("exercises.id"), id));
@@ -100,6 +95,17 @@ export async function listExerciseRows(
     )`);
   }
 
+  const searching = filters.search !== undefined;
+  if (filters.sort === "history") {
+    if (searching) query = query.orderBy(searchMatchStrength(filters));
+    query = query.orderBy(sql`"history"."exerciseId" is null`);
+    if (filters.muscleRegionIds?.length) query = query.orderBy(regionFilterStrength(filters.muscleRegionIds));
+    query = query
+      .orderBy(sql`"history"."setCount" desc nulls last`)
+      .orderBy(sql`"history"."lastDoneAt" desc nulls last`);
+  }
+  if (searching) query = query.orderBy(searchRelevance(filters)).orderBy(searchSimilarity(filters), "desc");
+
   if (filters.sort === "muscle") {
     query = query.orderBy(regionSortOrder(), "asc");
   } else if (filters.sort === "equipment") {
@@ -110,6 +116,7 @@ export async function listExerciseRows(
 
   return query
     .orderBy("exercises.name", "asc")
+    .orderBy("exercises.id", "asc")
     .limit(filters.limit)
     .offset(filters.offset)
     .execute();
@@ -171,36 +178,6 @@ export async function countExerciseRows(
 
   const row = await query.executeTakeFirstOrThrow();
   return Number(row.total);
-}
-
-function exerciseSearchPredicate(filters: ExerciseListFilters) {
-  const search = filters.search?.toLowerCase() ?? "";
-  return sql<boolean>`(
-    lower(exercises.name) like ${`%${search}%`}
-    or ${aliasNamePredicate(filters.searchAliases)}
-    or similarity(lower(exercises.name), ${search}) >= ${searchSimilarityThreshold(search)}
-    or lower(coalesce(exercises.equipment, '')) like ${`%${search}%`}
-    or exists (
-      select 1
-      from exercise_muscle_groups emg
-      join muscle_groups mg on mg.id = emg.muscle_group_id
-      where emg.exercise_id = exercises.id
-        and lower(mg.name) like ${`%${search}%`}
-    )
-  )`;
-}
-
-function aliasNamePredicate(aliases: string[]) {
-  if (aliases.length === 0) return sql<boolean>`false`;
-  return sql<boolean>`lower(exercises.name) in (${sql.join(
-    aliases.map((alias) => sql`${alias.toLowerCase()}`)
-  )})`;
-}
-
-function searchSimilarityThreshold(search: string): number {
-  if (search.length <= 3) return 0.62;
-  if (search.length <= 5) return 0.45;
-  return 0.32;
 }
 
 export async function findExerciseByIdOrThrow(
@@ -288,6 +265,8 @@ type ExerciseRow = {
   primaryMuscleGroupSlug: string;
   primaryMuscleGroupName: string;
   primaryMuscleGroupSortOrder: number;
+  setCount?: number | null;
+  lastDoneAt?: Date | null;
 };
 
 export function toExerciseRecord(
@@ -312,6 +291,7 @@ export function toExerciseRecord(
     primaryMuscleGroup,
     primaryMuscleGroups,
     secondaryMuscleGroups,
+    ...(row.setCount && row.lastDoneAt ? { history: { setCount: row.setCount, lastDoneAt: row.lastDoneAt } } : {}),
     createdByUserId: row.createdByUserId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt

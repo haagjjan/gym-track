@@ -1086,17 +1086,19 @@ Query parameters:
 - `equipment` canonical value or `unspecified`, optional
 - `exerciseType` canonical value or `unspecified`, optional
 - `ownership=editable|readOnly`, optional; omitted means all selectable exercises
-- `sort=name|muscle|equipment|type`, optional
+- `sort=name|muscle|equipment|type|history`, optional, default `name`
 - `limit` integer, default `50`, max `100`
 - `offset` integer, default `0`
 
 Behavior:
 
 - Requires authentication and applies the authenticated user ID to ownership filtering.
-- Search relevance is exact name, approved repo-owned alias, name prefix/substring, `pg_trgm` typo similarity, then primary/secondary muscle or equipment. Results remain deterministic by similarity/name within a relevance tier, and unrelated short/noise searches are bounded to avoid broad false positives.
+- Search relevance is exact name, approved repo-owned alias, name prefix/substring, `pg_trgm` typo similarity, then primary/secondary muscle group, muscle region or equipment. Region names also match without spaces or hyphens (`sidedelts`). Results remain deterministic by similarity/name within a relevance tier, and unrelated short/noise searches are bounded to avoid broad false positives.
 - Muscle, equipment, type, and ownership filters compose before pagination; response items remain unique and pagination `total` reflects the filtered result.
 - `ownership=editable` matches `created_by_user_id = authenticated user`. `ownership=readOnly` matches system exercises (`created_by_user_id IS NULL`) and exercises created by another user.
-- The response shape is unchanged; `createdByUserId` continues to let the web explain why an exercise is read-only.
+- An item carries `history: { setCount, lastDoneAt }` when the authenticated user has done the exercise: working sets, timed working sets and cardio entries from their finished, not deleted workouts. It is absent otherwise, and only this list returns it.
+- `sort=history` puts done exercises first, by `setCount`, then `lastDoneAt`, then name. With `muscleRegionIds`, exercises that train a selected region as a primary muscle lead among the done ones. While searching, done exercises lead only among similar matches: the exact name, then alias, name or primary muscle, then typos, secondary muscles and equipment.
+- `createdByUserId` continues to let the web explain why an exercise is read-only.
 
 Response `200`:
 
@@ -1555,7 +1557,7 @@ Accepts `search`, `muscleGroupIds`, `equipment`, `exerciseType`, and `sort=lastU
 
 ### `GET /api/v1/exercises`
 
-Accepts `search`, repeated or comma-separated `muscleGroupIds`, `equipment`, `exerciseType`, `ownership=editable|readOnly`, `sort=name|muscle|equipment|type`, `limit`, and `offset`. Multiple muscles are AND conditions on the exercise. Search covers name, muscle, and equipment. Ownership uses the authenticated user: `editable` is user-created-by-me; `readOnly` is system-created or created by another user. Omitted ownership returns all selectable exercises. Every filter executes before pagination and response shapes remain unchanged.
+Accepts `search`, repeated or comma-separated `muscleGroupIds`, `equipment`, `exerciseType`, `ownership=editable|readOnly`, `sort=name|muscle|equipment|type|history`, `limit`, and `offset`. Multiple muscles are AND conditions on the exercise. Search covers name, muscle, and equipment. Ownership uses the authenticated user: `editable` is user-created-by-me; `readOnly` is system-created or created by another user. Omitted ownership returns all selectable exercises. Every filter executes before pagination.
 
 ### `GET /api/v1/exercises/options`
 

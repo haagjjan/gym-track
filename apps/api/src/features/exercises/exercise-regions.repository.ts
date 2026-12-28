@@ -33,6 +33,13 @@ export function regionPredicate(exerciseId: RawBuilder<unknown>, regionId: strin
   return sql<boolean>`exists (select 1 from ${effectiveRegions(exerciseId)} region where region.id = ${regionId})`;
 }
 
+export function primaryRegionPredicate(exerciseId: RawBuilder<unknown>, regionIds: string[]) {
+  return sql<boolean>`exists (
+    select 1 from ${effectiveRegions(exerciseId)} region
+    where region.role = 'PRIMARY' and region.id in (${sql.join(regionIds)})
+  )`;
+}
+
 export function regionSortOrder() {
   return sql<number>`(select min(region.sort_order) from ${effectiveRegions(sql.ref("exercises.id"))} region where region.role = 'PRIMARY')`;
 }

@@ -14,6 +14,7 @@ import {
   toMuscleGroupRecord
 } from "./exercise-records.repository.js";
 
+import type { ExerciseHistory } from "./exercise-history.repository.js";
 import { findExerciseRegions, type ExerciseRegion } from "./exercise-regions.repository.js";
 
 export interface MuscleGroupRecord {
@@ -33,6 +34,8 @@ export interface ExerciseRecord {
   primaryMuscleGroup: MuscleGroupRecord;
   primaryMuscleGroups: MuscleGroupRecord[];
   secondaryMuscleGroups: MuscleGroupRecord[];
+  /** Present only in lists, for exercises the requesting user has done. */
+  history?: ExerciseHistory;
   createdByUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -56,7 +59,8 @@ export interface ExerciseListFilters {
   /** Time and cardio exercises are listed only while extended tracking is on. */
   includeTracked?: boolean;
   trackingMode?: "reps" | "time" | "cardio" | "strength";
-  sort: "name" | "muscle" | "equipment" | "type";
+  /** `history` puts the exercises the user has done most first. */
+  sort: "name" | "muscle" | "equipment" | "type" | "history";
   limit: number;
   offset: number;
 }
