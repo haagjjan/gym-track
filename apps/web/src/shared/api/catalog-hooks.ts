@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { normalizeExercise } from "./normalize-exercise";
-import { filterCatalog, readCatalog } from "../offline/exercise-catalog";
+import { filterCatalog, readCatalog, setCatalogNote, withNote } from "../offline/exercise-catalog";
 import { isConnectionError } from "../offline/outbox-flush";
 import { enqueueOp, newLocalId, outboxUser } from "../offline/outbox-store";
 import { isAppRuntime } from "../platform/runtime";
@@ -26,6 +26,7 @@ import type {
   MuscleGroup,
   UpdateExerciseInput,
   UserPreferences,
+  WorkoutDetail,
   WorkoutTemplate
 } from "./types";
 
@@ -178,6 +179,26 @@ export function useExerciseMutations(): ExerciseMutations {
   return { create, update };
 }
 
+/** Saves this user's lasting note for an exercise; empty text removes it. */
+export function useSaveExerciseNote(): UseMutationResult<string | null, Error, { exerciseId: string; note: string }> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // Never waits for a connection: without one the sheet says so and keeps the text.
+    networkMode: "always",
+    mutationFn: async ({ exerciseId, note }) =>
+      (await apiFetch<{ note: string | null }>(`/api/exercises/${exerciseId}/note`, { method: "PATCH", body: { note } })).note,
+    onSuccess: (note, { exerciseId }) => {
+      queryClient.setQueriesData<WorkoutDetail>({ queryKey: ["workout"] }, (workout) => workout && {
+        ...workout,
+        exercises: workout.exercises.map((item) => item.exercise.id === exerciseId ? { ...item, exercise: withNote(item.exercise, note) } : item)
+      });
+      setCatalogNote(outboxUser(), exerciseId, note);
+      void queryClient.invalidateQueries({ queryKey: ["workout"] });
+      void queryClient.invalidateQueries({ queryKey: ["exercise-list-infinite"], refetchType: "none" });
+    }
+  });
+}
+
 export interface TemplateListOptions {
   search?: string;
   muscleGroupIds?: string[];
@@ -255,8 +276,10 @@ export function useTemplateMutations(): TemplateMutations {
       const workoutId = newLocalId();
       enqueueOp({ kind: "startWorkout", userId, workoutId, startedAt: new Date().toISOString() });
       enqueueOp({ kind: "updateWorkout", userId, workoutId, input: { title: template.name } });
+      // The phone's exercise list also knows this user's notes.
+      const known = new Map(readCatalog(userId)?.map((exercise) => [exercise.id, exercise]));
       for (const item of [...template.exercises].sort((left, right) => left.position - right.position)) {
-        enqueueOp({ kind: "addExercise", userId, workoutId, sessionExerciseId: newLocalId(), exercise: normalizeExercise(item.exercise) });
+        enqueueOp({ kind: "addExercise", userId, workoutId, sessionExerciseId: newLocalId(), exercise: normalizeExercise(known.get(item.exercise.id) ?? item.exercise) });
       }
       return { workoutId };
     }

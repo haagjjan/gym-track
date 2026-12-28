@@ -10,6 +10,7 @@ import { useSessionMutations } from "../../shared/api/hooks";
 import type { SessionExercise } from "../../shared/api/types";
 import Link from "next/link";
 import { IconChevronDown, IconPlus24, IconTrend } from "../../shared/ui/icons";
+import { ExerciseNote } from "./exercise-note";
 import { previousWorkingSets, setName, workingSetNumbers } from "./previous-sets";
 import { SetComposer } from "./set-composer";
 import type { SetDraft } from "./set-draft-storage";
@@ -80,6 +81,7 @@ export function ActiveExercisePanel(props: ActiveExercisePanelProps): ReactNode 
           <IconTrend /> Progress
         </Link>
       </header>
+      <ExerciseNote canEdit={props.canEdit} exercise={props.exercise.exercise} key={`note-${props.exercise.id}`} />
 
       {tracked ? (
         <TrackedEntries canEdit={props.canEdit} exercise={props.exercise} key={props.exercise.id} onError={props.onError} workoutId={props.workoutId} />

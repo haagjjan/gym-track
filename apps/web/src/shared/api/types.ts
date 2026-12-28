@@ -24,6 +24,8 @@ export interface Exercise {
   muscleRegions?: ExerciseMuscleGroup[];
   /** In exercise lists only: working sets (or cardio entries) this user has logged. */
   history?: { setCount: number; lastDoneAt: string };
+  /** This user's own note, such as "Seat height 4". In lists and workouts; absent when empty. */
+  note?: string;
   createdByUserId: string | null;
   createdAt: string;
   updatedAt: string;

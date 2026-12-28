@@ -47,7 +47,7 @@ let storage: CatalogStorage = browserStorage;
 interface CatalogCopy {
   items: Exercise[] | null;
   savedAt: number;
-  /** Whose set counts the copy holds. */
+  /** Whose set counts and notes the copy holds. */
   userId: string | null;
 }
 
@@ -73,15 +73,30 @@ function load(): CatalogCopy {
   return cached;
 }
 
-/** The phone's copy. Another person's set counts are left out. */
+/** The phone's copy. Another person's set counts and notes are left out. */
 export function readCatalog(userId: string | null): Exercise[] | null {
   const copy = load();
   if (!copy.items || (userId !== null && copy.userId === userId)) return copy.items;
   return copy.items.map((exercise) => {
     const shared = { ...exercise };
     delete shared.history;
+    delete shared.note;
     return shared;
   });
+}
+
+/** Keeps the phone's copy in step with a note that was just saved. */
+export function setCatalogNote(userId: string | null, exerciseId: string, note: string | null): void {
+  const copy = load();
+  if (!copy.items || userId === null || copy.userId !== userId) return;
+  const items = copy.items.map((exercise) => exercise.id === exerciseId ? withNote(exercise, note) : exercise);
+  storage.write(JSON.stringify({ savedAt: copy.savedAt, userId, items }));
+}
+
+export function withNote(exercise: Exercise, note: string | null): Exercise {
+  const changed = { ...exercise };
+  delete changed.note;
+  return note ? { ...changed, note } : changed;
 }
 
 /** Downloads the full list when the copy is missing, older than a day or someone else's. */

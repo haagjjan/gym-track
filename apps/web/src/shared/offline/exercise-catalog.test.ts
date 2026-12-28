@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import type { Exercise } from "../api/types";
-import { filterCatalog, readCatalog, refreshCatalog, setCatalogStorage } from "./exercise-catalog";
+import { filterCatalog, readCatalog, refreshCatalog, setCatalogNote, setCatalogStorage } from "./exercise-catalog";
 import { setOutboxUser } from "./outbox-store";
 
 const shoulders = { id: "g-shoulders", slug: "shoulders", name: "Shoulders" };
@@ -50,6 +50,18 @@ describe("a phone shared by two people", () => {
   beforeEach(() => {
     const raw = JSON.stringify({ savedAt: 1, userId: "one", items });
     setCatalogStorage({ read: () => raw, write: () => undefined });
+  });
+
+  it("keeps a saved note, for its owner only", () => {
+    let raw = JSON.stringify({ savedAt: 1, userId: "one", items });
+    setCatalogStorage({ read: () => raw, write: (value) => { raw = value; } });
+    const note = (userId: string | null): string | undefined => readCatalog(userId)?.find((item) => item.name === "Rear fly")?.note;
+    setCatalogNote("two", "Rear fly", "Not mine");
+    assert.equal(note("one"), undefined);
+    setCatalogNote("one", "Rear fly", "Seat height 4");
+    assert.deepEqual([note("one"), note("two"), note(null)], ["Seat height 4", undefined, undefined]);
+    setCatalogNote("one", "Rear fly", null);
+    assert.equal(note("one"), undefined);
   });
 
   it("shows set counts only to the person they belong to", () => {
