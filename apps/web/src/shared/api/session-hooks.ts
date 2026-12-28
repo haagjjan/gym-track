@@ -58,6 +58,12 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
     if (!set) throw new Error("This set is no longer in the workout.");
     return set;
   };
+  /** Shows an answered set change at once: the next set starts from it, also on a slow connection. */
+  const showSets = (change: (sets: WorkoutSet[], sessionExerciseId: string) => WorkoutSet[]): void => {
+    queryClient.setQueryData<WorkoutDetail>(queryKeys.workout(serverId(workoutId)), (workout) => workout && {
+      ...workout, exercises: workout.exercises.map((exercise) => ({ ...exercise, sets: change(exercise.sets, exercise.id) }))
+    });
+  };
   const addExercise = useMutation({
     mutationFn: ({ clientMutationId, exerciseId, exercise }: { clientMutationId: string; exerciseId: string; exercise?: Exercise }) => runOrQueue(
       [workoutId],
@@ -127,6 +133,7 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
       [workoutId, sessionExerciseId],
       async () => {
         const payload = await apiFetch<{ replayed: boolean; set: WorkoutSet }>(`/api/workouts/${serverId(workoutId)}/exercises/${serverId(sessionExerciseId)}/sets`, { method: "POST", body: { ...input, clientMutationId } });
+        showSets((sets, id) => id === serverId(sessionExerciseId) ? [...sets.filter((set) => set.id !== payload.set.id), payload.set].sort((a, b) => a.setOrder - b.setOrder) : sets);
         return payload.set;
       },
       // Kept on the phone and sent later with its own mutation ID (ADR 0025).
@@ -143,6 +150,7 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
       [workoutId, setId],
       async () => {
         const payload = await apiFetch<{ set: WorkoutSet }>(`/api/sets/${serverId(setId)}`, { method: "PATCH", body: input });
+        showSets((sets) => sets.map((set) => set.id === payload.set.id ? payload.set : set));
         return payload.set;
       },
       (userId) => {
@@ -155,7 +163,11 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
   const deleteSet = useMutation({
     mutationFn: ({ setId }: { setId: string }) => runOrQueue<unknown>(
       [workoutId, setId],
-      () => apiFetch(`/api/sets/${serverId(setId)}`, { method: "DELETE" }),
+      async () => {
+        await apiFetch(`/api/sets/${serverId(setId)}`, { method: "DELETE" });
+        showSets((sets) => sets.some((set) => set.id === serverId(setId))
+          ? sets.filter((set) => set.id !== serverId(setId)).map((set, index) => ({ ...set, setOrder: index + 1 })) : sets);
+      },
       (userId) => enqueueOp({ kind: "deleteSet", userId, workoutId, setId })
     ),
     onSettled: refresh
