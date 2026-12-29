@@ -23,7 +23,7 @@ export function SetComposer(props: SetComposerProps): ReactNode {
   const [showNote, setShowNote] = useState(props.draft.note.length > 0);
 
   return (
-    <section aria-label="New set" data-set-inputs>
+    <section aria-label="New set">
       <h2 className="mb-3 text-title-3 text-text">New set</h2>
       <SetTypeControl onChange={(setType) => props.onChange({ setType })} value={props.draft.setType} />
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useKeyboardTapGuard } from "../../shared/ui/use-keyboard-tap-guard";
 import { useModalBehavior } from "../../shared/ui/use-modal-behavior";
 
 export function SessionEditorDock({
@@ -20,6 +21,8 @@ export function SessionEditorDock({
     isOpen: isMobile === true,
     onClose
   });
+
+  useKeyboardTapGuard(dialogRef, isMobile !== null);
 
   useEffect(() => {
     if (!isMobile) return;

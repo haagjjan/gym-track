@@ -28,7 +28,7 @@ export function CardioForm({ entry, exerciseId, initial, onCancel, onDelete, onS
   }
 
   return (
-    <section aria-label={title} data-set-inputs>
+    <section aria-label={title}>
       <h2 className="mb-3 text-title-3 text-text">{title}</h2>
       <DurationInput onChange={setSeconds} step={60} value={seconds} />
       <div className="mt-4"><Stepper decimals label="Distance" onChange={setDistance} step={0.5} unit="km" value={distance} /></div>

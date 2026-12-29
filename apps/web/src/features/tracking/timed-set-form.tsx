@@ -42,7 +42,7 @@ export function TimedSetForm({ entry, exerciseId, initial, onCancel, onDelete, o
   }
 
   return (
-    <section aria-label={title} data-set-inputs>
+    <section aria-label={title}>
       <h2 className="mb-3 text-title-3 text-text">{title}</h2>
       <SetTypeControl onChange={setSetType} value={setType} />
       <div className="mt-4"><DurationInput disabled={running} onChange={setSeconds} step={5} value={shown} /></div>

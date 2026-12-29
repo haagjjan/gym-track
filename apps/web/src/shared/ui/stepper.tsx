@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { IconMinus24, IconPlus24 } from "./icons";
 
 /**
@@ -25,25 +25,6 @@ export function Stepper({
   decimals?: boolean;
 }): ReactNode {
   const numeric = Number(value);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const dismissingKeyboard = useRef(false);
-
-  function dismissActiveInput(event: PointerEvent<HTMLButtonElement>): void {
-    const editor = rootRef.current?.closest<HTMLElement>("[data-set-inputs]");
-    const active = document.activeElement;
-    if (!(active instanceof HTMLInputElement) || !editor?.contains(active)) return;
-    event.preventDefault();
-    active.blur();
-    dismissingKeyboard.current = true;
-  }
-
-  function handleNudge(direction: 1 | -1): void {
-    if (dismissingKeyboard.current) {
-      dismissingKeyboard.current = false;
-      return;
-    }
-    nudge(direction);
-  }
 
   function nudge(direction: 1 | -1): void {
     const base = Number.isNaN(numeric) ? 0 : numeric;
@@ -55,14 +36,13 @@ export function Stepper({
   const name = label.toLowerCase();
 
   return (
-    <div className="min-w-0" ref={rootRef}>
+    <div className="min-w-0">
       <p className="mb-1.5 text-subhead text-text-secondary">{label}{unit !== name ? <span className="text-text-muted"> ({unit})</span> : null}</p>
       <div className="flex h-14 items-stretch overflow-hidden rounded-[var(--radius-control)] border border-control-line bg-surface">
         <button
           aria-label={`Decrease ${name}`}
           className="flex w-11 flex-none items-center justify-center text-accent active:bg-surface-raised"
-          onClick={() => handleNudge(-1)}
-          onPointerDown={dismissActiveInput}
+          onClick={() => nudge(-1)}
           type="button"
         >
           <IconMinus24 />
@@ -81,8 +61,7 @@ export function Stepper({
         <button
           aria-label={`Increase ${name}`}
           className="flex w-11 flex-none items-center justify-center text-accent active:bg-surface-raised"
-          onClick={() => handleNudge(1)}
-          onPointerDown={dismissActiveInput}
+          onClick={() => nudge(1)}
           type="button"
         >
           <IconPlus24 />

@@ -111,7 +111,7 @@ export function SetEditor({ isHistorical, number, isSaving, isDeleting, onSave, 
   }
 
   return (
-    <div data-set-inputs>
+    <div>
       <h2 className="text-title-3 text-text">Edit {setName(number)}</h2>
       {isHistorical ? (
         <p className="mt-1 text-subhead text-text-secondary">This workout is finished. Saving changes its history and stats.</p>

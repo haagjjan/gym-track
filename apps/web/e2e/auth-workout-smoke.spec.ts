@@ -206,9 +206,7 @@ test("completes the core workout loop on the cockpit UI", async ({ page }) => {
 
   await weightInput.fill("60");
   await newSetDialog.getByRole("button", { name: "Increase weight" }).click();
-  await expect(weightInput).not.toBeFocused();
-  await expect(weightInput).toHaveValue("60");
-  await newSetDialog.getByRole("button", { name: "Increase weight" }).click();
+  // A mouse has no on-screen keyboard to close, so the first click counts (touch: touch-logging.spec.ts).
   await expect(weightInput).toHaveValue("62.5");
   await weightInput.fill("60");
   await page.reload();
