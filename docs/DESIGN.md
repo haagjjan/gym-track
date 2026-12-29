@@ -188,7 +188,7 @@ Rules:
 ## Components
 
 - **Buttons:**
-  - **Primary:** filled `--accent`, `headline` text in `--on-accent`, 50 px tall, full width on phones. At most one per screen.
+  - **Primary:** filled `--accent`, `headline` text in `--on-accent`, 50 px tall, full width on phones. At most one per screen, plus "Finish workout" in the bottom bar of an open workout.
   - **Secondary:** `--surface-raised` fill and `--text`.
   - **Destructive:** `--danger` text on `--surface-raised`. Destructive actions confirm in a sheet, never in a browser dialog.
   - **Plain:** text in `--accent` with no fill, for header actions.
@@ -202,10 +202,12 @@ Rules:
   - **Exercise view:** "Exercises" back control, "Exercise 2 of 5" with previous and next, the name as the heading, the muscles, then the previous best set ("100 kg × 8", the workout and its day; tapping the card expands the working sets from that previous workout as chips).
   - **Exercise note:** one lasting note per exercise ("Seat height 4") as plain text under the muscles, not in a card. Tapping it opens a sheet; without a note there is only "Add exercise note". A finished workout shows it as read-only text.
   - **Set rows:** set number (W for warm-up; warm-ups don't count, so W, W, 1, 2, 3), "60 kg × 8", RIR, and a chevron. Warm-up and Edited appear as words under the weight. A row opens the set editor sheet.
-  - **New set and edit set** open in a sheet: Working or Warm-up as a segmented control, weight and reps steppers (−, value, unit, +; the value opens a number pad), RIR chips 0–5 with an info button, an optional note, then Save and Cancel. Delete is in the edit sheet and needs a second tap ("Tap again to delete"). Swipe-to-delete isn't built, so nothing depends on swiping.
+  - **New set and edit set** open in a sheet: Working or Warm-up as a segmented control, weight and reps steppers (−, value, unit, +; the value opens a number pad), RIR chips 0–5 with an info button, an optional note, then Save and Cancel. Delete is in the edit sheet and needs a second tap ("Tap again to delete").
+  - **Keyboard:** while the phone keyboard is open in a logger sheet, the first tap anywhere else only closes the keyboard. It presses nothing and never closes the sheet. Tapping another field moves straight to it.
+  - **Swipe to remove an exercise:** swiping a row from right to left reveals "Remove", in the open workout and in the template editor. Without logged sets the exercise goes at once, with Undo for 7 seconds; with sets it asks first. Swiping is an extra: "Remove exercise" in the exercise and the × in the template editor stay. Sets are not swiped.
   - **Saving a set** is what completes it. There's no pre-filled row with a done check: the composer opens with the last set's values (for a first set, last time's first working set), so a repeat set is Add set, then Save.
   - **Rest timer** starts after each saved set and lives in the bottom bar above Finish: ring, time left, −15 s, +15 s, Skip. It vibrates when rest is over.
-  - **Finish workout** asks for a second tap ("Tap again to finish") instead of a sheet, because finishing can be corrected afterwards (times, sets) and happens once per workout.
+  - **Finish workout** is filled `--accent` from the start, because people overlooked it in gray. It asks for a second tap ("Tap again to finish", filled `--success`) instead of a sheet, because finishing can be corrected afterwards (times, sets) and happens once per workout.
 - **States:** every data screen designs four states.
   - **Loading:** a skeleton in the final geometry; spinners only for actions.
   - **Empty:** one sentence saying why, plus the one action that fixes it ("No sets this week yet." with "Start workout").
@@ -323,3 +325,5 @@ cover the selected window; the best selected measure covers all time. The table
 shows the same daily winners, newest first. History retains every logged entry.
 Its separate time/cardio CSV control explains that imports create completed
 workouts. Help offers local practice with no account writes.
+- **2026-12-29: "Finish workout" is a primary button** (owner, after feedback from several users), next to "Add set". The one-primary rule has this single exception.
+- **2026-12-29: exercises can be swiped away** (owner). iOS is the reference; a clash with Android's back swipe is accepted for now.

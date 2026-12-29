@@ -1,7 +1,7 @@
 # Current project state
 
 A short handoff for someone (or a model) who can't look around the repository. Last updated
-2026-12-28. For the code map read [CODEBASE.md](../CODEBASE.md); for the rules read
+2026-12-29. For the code map read [CODEBASE.md](../CODEBASE.md); for the rules read
 [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Where things stand
@@ -14,9 +14,9 @@ A short handoff for someone (or a model) who can't look around the repository. L
   into `main` on 2026-11-14) holds the spike and most of the app: `apps/mobile` with iOS and Android
   projects, token auth on the API behind `ENABLE_MOBILE_TOKEN_AUTH`, every non-admin route,
   and an outbox for sets logged offline. On the Android emulator the bundled app logs in,
-  logs sets online and offline, and syncs them once; on the iOS simulator it builds and
-  shows Login, with sign-in not yet exercised there. ADRs 0023 to 0025 are proposed and
-  wait for the owner. See [mobile-app.md](mobile-app.md).
+  logs sets online and offline, and syncs them once; on the iOS simulator
+  sign-in works and lasts across restarts. ADRs 0023 to 0025 were accepted on 2026-11-14.
+  Nothing has been checked on a physical phone yet. See [mobile-app.md](mobile-app.md).
 - **UX rework** (branch `ux-rework`) got the web UI ready to ship as that app. Done and signed
   off on 2026-11-09:
   - a new design system in [DESIGN.md](DESIGN.md): system font, one cyan accent, light and dark
@@ -52,8 +52,8 @@ holds all of backlog items 1–7, committed (2026-11-13):
 - A full audit of the 840 catalog exercises corrected the muscles of 125 of them
   (migration `20261113140000000_correct_exercise_muscles.sql`).
 
-Items 1–7 shipped to production on 2026-11-14 (`c954e1a`). Offline sync is a proposed ADR (0025), not a built client; ADRs
-0026 and 0027 are proposed too.
+Items 1–7 shipped to production on 2026-11-14 (`c954e1a`). ADR 0025 (offline sync) is accepted and partly built in the
+mobile app; ADRs 0026 and 0027 are still proposed.
 
 Logging improvements, in production since 2026-12-28 (`9bf2045`):
 
@@ -76,29 +76,27 @@ Accounts support email verification, password reset, data export, deletion with 
 and hard erasure. Admins get an overview, member tools, deletion support, campaigns and an audit
 log.
 
+On `main` since 2026-12-29, not in production yet: the first tap beside a field only closes the
+phone keyboard, "Finish workout" is blue from the start, and exercises can be swiped away in
+workouts and templates.
+
 ## Next steps
 
-The UX rework is done (signed off 2026-11-09). The owner's list for what comes next, in order:
+The owner's backlog is the source for what comes next and in which order:
+`~/.agents/plans/gym-backlog.md` (local, not in this repository). In short:
 
-1. Light Home scene implemented with the shared figure; final look and device checks remain.
-2. Native Volume scrolling and sideways rotation implemented; real-phone feel remains to check.
-3. Progress chart: enlarge the plot inside the existing card (implemented on `next/a-ui`).
-4. Shared rigged body model and simple pedestal: runtime implemented on `next/b-body`; final anatomy and device verification remain open.
-5. Twenty muscle regions, catalog mapping and per-region volume are implemented; chest/lat picking has a mobile browser regression test.
-6. Time sets, timer, progress and CSV implemented merged from `next/c-set-types`; flag defaults off.
-7. Cardio duration, distance, pace and optional heart rate implemented, same flag; excluded from muscle volume.
-8. Publishing the mobile app: Capacitor per ADR 0021, starting with the token-auth,
-   static-export and offline-sync ADRs and a spike on real phones.
-9. Testing: real-device checks plus wider automated coverage.
-10. Distribution: TestFlight, the Play closed test (12 testers, 14 days), store listings.
+1. A better camera angle for the side delts in the volume map.
+2. A new set opened right after adding an exercise can start at 20 kg instead of last time's
+   weight, because the earlier sets are still loading.
+3. Check whether the phone app can start its offline sync twice at once.
+4. Store release: finish the mobile app, test on real phones, TestFlight and the Play closed
+   test (12 testers, 14 days), store listings, and a backup outside the home.
 
-Before the store release: swipe to remove an exercise from a workout or template, and a check of
-whether the phone app can start its offline sync twice at once.
+Time-based exercises and cardio are in production but switched off
+(`ENABLE_EXTENDED_TRACKING`). When to turn them on is the owner's decision.
 
 Still open from earlier:
 
-- **Signup consent hotfix:** prepared in the `../gym-progress-tracker-hotfix` worktree, branch
-  `hotfix/signup-consent`, not merged yet. Rebase `ux-rework` after it lands on `main`.
 - **Beta table cleanup:** drop `beta_access_requests` and `users.beta_cohort` and move
   `campaigns_open` out of `beta_settings` (planned in ADR 0022).
 
