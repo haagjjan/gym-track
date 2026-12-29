@@ -106,7 +106,10 @@ run_ios() {
   udid=$(xcrun simctl list devices available | grep -F "    $IOS_DEVICE (" | head -1 | grep -oE '[0-9A-F-]{36}') \
     || die "no available simulator named '$IOS_DEVICE'"
   xcrun simctl boot "$udid" 2>/dev/null || true
-  open -a Simulator
+  # Newer Xcode versions show simulators in Device Hub instead of the Simulator app.
+  open -a Simulator 2>/dev/null \
+    || open "$(xcode-select -p)/../Applications/DeviceHub.app" \
+    || log "iOS: no simulator window app found; the simulator runs without a window"
   xcrun simctl bootstatus "$udid" -b >/dev/null
   log "iOS: $IOS_DEVICE ($udid) booted"
   if [ "$MODE" = browser ]; then
