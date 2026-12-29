@@ -324,7 +324,7 @@ groups:
         annotations:
           summary: The latest Gym Tracker backup failed
           description: The latest required backup attempt did not produce a verified off-machine Restic snapshot.
-          first_action: Inspect gym-tracker-backup.service and confirm the MacBook destination is awake and reachable.
+          first_action: Inspect gym-tracker-backup.service and confirm the backup Mac mini is reachable over SSH.
 
       - alert: GymTrackerBackupTooOld
         expr: gym_backup_last_success_timestamp_seconds > 0 and time() - gym_backup_last_success_timestamp_seconds > 108000
@@ -346,4 +346,26 @@ groups:
         annotations:
           summary: The latest Gym Tracker backup is older than 48 hours
           description: The off-machine backup is two days old and the approved 24-hour recovery-point objective is no longer being met.
-          first_action: Preserve local dumps, restore the MacBook destination or approve another repository, and run a verified backup immediately.
+          first_action: Preserve local dumps, restore the backup Mac mini or approve another repository, and run a verified backup immediately.
+
+      - alert: GymTrackerBackupMaintenanceFailed
+        expr: gym_backup_maintenance_last_run_success == 0
+        for: 15m
+        labels:
+          severity: warning
+          component: backups
+        annotations:
+          summary: The weekly backup check failed
+          description: Old snapshots may not have been removed and the backup repository was not verified.
+          first_action: Inspect gym-tracker-backup-maintenance.service, fix the cause and start it again.
+
+      - alert: GymTrackerBackupNasCopyTooOld
+        expr: time() - gym_backup_nas_copy_timestamp_seconds > 129600
+        for: 24h
+        labels:
+          severity: warning
+          component: backups
+        annotations:
+          summary: The nightly NAS copy of the backups is outdated
+          description: No verified NAS copy has been reported for more than two days. The main backup is monitored separately.
+          first_action: On the backup Mac mini inspect gym-backup-nas-copy.service and confirm the NAS is mounted.
