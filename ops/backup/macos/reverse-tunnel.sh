@@ -15,4 +15,5 @@ exec /usr/bin/ssh -N -T \
   -o TCPKeepAlive=yes \
   -o 'ProxyCommand=/opt/homebrew/bin/cloudflared access ssh --hostname %h 2>/dev/null' \
   -R 127.0.0.1:2222:127.0.0.1:22 \
+  -L 127.0.0.1:3001:127.0.0.1:3001 \
   gym-prod-remote
