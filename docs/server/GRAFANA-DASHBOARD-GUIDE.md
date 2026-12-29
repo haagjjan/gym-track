@@ -1,16 +1,24 @@
 # Grafana Dashboard Guide for `gym-prod`
 
-This guide explains the three production dashboards in ordinary language. The dashboards help answer **what is unhealthy and where to look next**; they do not automatically prove the root cause of a problem.
+The start page shows in plain words whether everything is fine. Three detail dashboards explain more when it is not. They help answer **what is unhealthy and where to look next**; they do not automatically prove the root cause of a problem.
 
 ## Open Grafana
 
-On the MacBook, keep this command running in a terminal:
+On the MacBook, open <http://127.0.0.1:3001/d/gpt-start> and sign in as `operator`. The password is the one chosen during Stage 9.
+
+The background connection that also carries the MacBook backup copy makes this address available whenever the MacBook is awake and online. If the page does not load, connect by hand:
 
 ```bash
-ssh -N -L 3001:127.0.0.1:3001 gym-prod
+ssh -N -L 3001:127.0.0.1:3001 gym-prod-remote
 ```
 
-Open `http://127.0.0.1:3001` and sign in as `operator`. The password is the one chosen during Stage 9. Press `Ctrl+C` in the tunnel terminal when finished.
+## Start page
+
+**Everything green means there is nothing to do.** The page answers five questions: is everything working, are the backups safe, is the app being used, is it fast, and does the server have room. Hover over the small `i` of a tile for an explanation. Active alerts are listed at the bottom.
+
+If the page itself shows errors or no data at all, Prometheus is down. The watchdog restarts stopped monitoring services every five minutes and reports on Telegram.
+
+The rest of this guide covers the detail dashboards, linked at the top of the start page.
 
 Choose a time range in the upper-right corner. **Last 15 minutes** is useful for a problem happening now; **Last 6 hours** or **Last 24 hours** is better for spotting a trend. A value of `0` can be completely normal when the app is idle.
 
@@ -24,7 +32,7 @@ Choose a time range in the upper-right corner. **Last 15 minutes** is useful for
 | Saving or loading data fails | PostgreSQL | Availability, connections, deadlocks, long transactions, cache hit ratio |
 | Disk space is disappearing | Host and containers | Root filesystem free, disk usage, container filesystem usage |
 | A backup failed or is stale | Service overview | Last backup result, latest backup age, duration, dump size, active alerts |
-| You only want a quick health check | Service overview | API availability = 1, PostgreSQL connectivity = 1, targets up = 6, backup result = SUCCESS, active alerts = 0 |
+| You only want a quick health check | Start page | Everything is green |
 
 ## Service overview
 
@@ -44,7 +52,7 @@ This dashboard describes the Gym Tracker application and its API.
 - **PostgreSQL connectivity** — `1` means the database exporter can connect to PostgreSQL; `0` needs investigation.
 - **Prometheus targets up** — the expected value is `6`: Prometheus, API, Node Exporter, cAdvisor, PostgreSQL Exporter, and Alertmanager.
 - **Active critical alerts / Active warning alerts** — current firing Prometheus alerts by severity. Both should normally be `0`; open the relevant dashboard and follow the alert's first-action instruction when either rises.
-- **Last backup result** — `SUCCESS` means the latest required attempt created and verified an encrypted off-machine Restic snapshot. `FAILED` means the MacBook may have been asleep or another required backup step failed.
+- **Last backup result** — `SUCCESS` means the latest required attempt created and verified an encrypted off-machine Restic snapshot. `FAILED` means the backup Mac mini was not reachable or another required backup step failed.
 - **Latest backup age** — time since the most recent successful off-machine snapshot. Yellow begins after 30 hours and red after 48 hours; the approved RPO is 24 hours.
 - **Latest backup duration** — total duration of the latest completed attempt, including the logical dump, encrypted transfer, and repository metadata check.
 - **Latest PostgreSQL dump** — size of the logical dump inside the latest successful snapshot. Trend changes are useful; this is not a storage-capacity limit.
@@ -92,14 +100,7 @@ This dashboard describes the database engine, not individual users or workout co
 - **Temporary-file throughput / creation** — disk spill caused by operations that did not fit in working memory. Occasional use can be normal; sustained growth alongside slow queries deserves investigation.
 - **WAL size** — disk space occupied by PostgreSQL's write-ahead log, which protects durability and recovery. Some WAL is required; watch for unexplained sustained growth rather than expecting zero. Stage 9 observed about 32 MiB.
 
-## A practical two-minute check
-
-1. Open **Service overview** and select **Last 15 minutes**.
-2. Confirm API availability and PostgreSQL connectivity are `1` and targets up is `6`.
-3. Confirm the last backup result is `SUCCESS`, backup age is below 30 hours, and active alerts are zero.
-4. Confirm 5xx rate is zero or near zero and p95 latency has no sustained new spike.
-5. Open **Host and containers** and confirm root free space is comfortable, network errors are zero, and CPU/load are not stuck high.
-6. Open **PostgreSQL** and confirm availability is `1`, connection saturation is low, and deadlocks are zero.
+## When a panel is empty
 
 If a panel says **No data**, first check the selected time range and **Prometheus targets up**. No data can mean the source is unavailable, the metric is not supported, or nothing occurred in that period; it is not automatically an outage.
 

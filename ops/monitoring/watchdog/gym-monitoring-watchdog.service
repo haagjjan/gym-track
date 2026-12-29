@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep the Gym Tracker monitoring running
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/gym-tracker/scripts/monitoring-watchdog.sh
+NoNewPrivileges=true
