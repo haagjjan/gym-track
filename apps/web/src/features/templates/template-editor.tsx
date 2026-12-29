@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { SortableItem, SortableList } from "../../shared/ui/sortable-list";
+import { SwipeToRemove } from "../../shared/ui/swipe-to-remove";
+import { UndoNotice } from "../../shared/ui/undo-notice";
 import { ConfirmDialog } from "../../shared/ui/confirm-dialog";
 import { Button } from "../../shared/ui/button";
 import { errorMessage } from "../../shared/api/client";
@@ -36,6 +38,7 @@ export function TemplateEditor({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedExercises, setSelectedExercises] = useState<Exercise[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ entry: DraftEntry; index: number } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirty =
     name !== (initial?.name ?? "") ||
@@ -48,6 +51,18 @@ export function TemplateEditor({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  function remove(entry: DraftEntry, index: number): void {
+    setEntries((current) => current.filter((item) => item.key !== entry.key));
+    setRemoved({ entry, index });
+  }
+
+  function undoRemove(): void {
+    if (!removed || isSaving) return;
+    setEntries((current) => current.some((item) => item.key === removed.entry.key) ? current
+      : [...current.slice(0, removed.index), removed.entry, ...current.slice(removed.index)]);
+    setRemoved(null);
+  }
 
   function close(): void {
     if (dirty) setConfirmDiscard(true);
@@ -71,6 +86,7 @@ export function TemplateEditor({
       return;
     }
     setError(null);
+    setRemoved(null);
     try {
       await onSave(name.trim(), entries.map((entry) => entry.exercise.id));
     } catch (caught) {
@@ -92,19 +108,27 @@ export function TemplateEditor({
           <SortableList disabled={isSaving} ids={entries.map((entry) => entry.key)} onReorder={reorder}>
             {entries.map((entry, index) => (
               <SortableItem disabled={isSaving} id={entry.key} key={entry.key} label={entry.exercise.name}>
-                {({ dragHandle }) => (
-                  <TemplateExerciseRow
-                    dragHandle={dragHandle}
-                    entry={entry}
-                    index={index}
-                    isSaving={isSaving}
-                    onRemove={() => setEntries(entries.filter((item) => item.key !== entry.key))}
-                  />
+                {({ dragHandle, isDragging }) => (
+                  <SwipeToRemove disabled={isDragging || isSaving} label={entry.exercise.name} onRemove={() => remove(entry, index)}>
+                    <TemplateExerciseRow
+                      dragHandle={dragHandle}
+                      entry={entry}
+                      index={index}
+                      isSaving={isSaving}
+                      onRemove={() => remove(entry, index)}
+                    />
+                  </SwipeToRemove>
                 )}
               </SortableItem>
             ))}
           </SortableList>
         </div> : null}
+        {removed && !isSaving ? (
+          // Above the tab bar and the resume bar, also when the list is longer than the screen.
+          <div className="sticky bottom-[calc(var(--tabbar-height)+var(--minibar-height)+env(safe-area-inset-bottom)+0.5rem)] z-20 mt-3 lg:bottom-4">
+            <UndoNotice key={removed.entry.key} message={`${removed.entry.exercise.name} removed`} onDismiss={() => setRemoved(null)} onUndo={undoRemove} />
+          </div>
+        ) : null}
         <Button className="mt-3 w-full" disabled={isSaving} onClick={() => { setSelectedExercises([]); setPickerOpen(true); }} variant="secondary">Choose exercises</Button>
       </section>
       {error ? <p className="text-subhead text-danger" role="alert">{error}</p> : null}

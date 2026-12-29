@@ -17,6 +17,8 @@ import { SessionExerciseList } from "./session-exercise-list";
 import { SessionBottomBar } from "./session-bottom-bar";
 import { SessionHeader } from "./session-header";
 import { RestTimer } from "./rest-timer";
+import { UndoNotice } from "../../shared/ui/undo-notice";
+import { useExerciseRemoval } from "./use-exercise-removal";
 import { SessionModeNavigation } from "./session-mode-navigation";
 import { SessionCompletionFooter, SessionCompletionSummary } from "./session-completion-summary";
 import { calculateSessionTotals, resolveActiveExercise, SessionError, SessionSkeleton, SessionStats } from "./session-screen-support";
@@ -92,6 +94,12 @@ export function SessionScreen({
   }, [activeExerciseId, sessionMode, workoutId]);
   const logging = useSessionSetLogging({ activeExercise, mutations, onError: setActionError, onStatus: setStatus, userId, workoutId });
   const { closeEditors } = logging;
+  const removal = useExerciseRemoval({
+    countLogged: (exercise) => !exercise.exercise.trackingMode ? exercise.sets.length
+      : tracking.data ? trackedCounts.get(exercise.exercise.id) ?? 0 : null,
+    exercises, mutations, onError: setActionError, onStatus: setStatus
+  });
+  const listed = exercises.filter((item) => item.id !== removal.hiddenId);
 
   useEffect(() => {
     if (workout?.isOpen) void mark("startWorkout");
@@ -145,6 +153,7 @@ export function SessionScreen({
   }
 
   function reorderExercises(activeId: string, overId: string): void {
+    removal.dismissUndo();
     const from = exercises.findIndex((item) => item.id === activeId);
     const to = exercises.findIndex((item) => item.id === overId);
     if (from < 0 || to < 0) return;
@@ -201,11 +210,12 @@ export function SessionScreen({
                     activeId={activeExercise?.id ?? null}
                     canEdit={isOpen}
                     entryCounts={trackedCounts}
-                    exercises={!extendedTracking ? exercises : exercises.filter((item) => (item.exercise.trackingMode === "cardio") === (variant === "cardio"))}
+                    exercises={!extendedTracking ? listed : listed.filter((item) => (item.exercise.trackingMode === "cardio") === (variant === "cardio"))}
                     followActive={followActive}
-                    isReordering={mutations.reorderExercises.isPending}
+                    isReordering={removal.isBusy}
                     key={variant}
                     onAdd={() => { setSheetScope(!extendedTracking ? undefined : variant === "cardio" ? "cardio" : "strength"); setSheetOpen(true); }}
+                    onRemove={(id) => { setFollowActive(false); removal.request(id); }}
                     onReorder={reorderExercises}
                     onSelect={(id) => {
                       setFollowActive(true);
@@ -266,6 +276,14 @@ export function SessionScreen({
             });
           }}
         >
+          {removal.undoable ? (
+            <UndoNotice
+              key={removal.undoable.exercise.id}
+              message={`${removal.undoable.exercise.exercise.name} removed`}
+              onDismiss={removal.dismissUndo}
+              onUndo={removal.undo}
+            />
+          ) : null}
           {logging.restTimer ? (
             <RestTimer
               onAdjust={(seconds) => logging.setRestTimer((current) => current ? { ...current, seconds: Math.max(0, current.seconds + seconds) } : null)}
@@ -288,6 +306,16 @@ export function SessionScreen({
           await addExercises([exercise.id]);
           return exercise;
         }}
+      />
+      <ConfirmDialog
+        confirmLabel="Remove exercise"
+        isOpen={removal.confirming !== null}
+        isPending={removal.isBusy}
+        message={removal.confirming?.exercise.trackingMode === "cardio" ? "Its entries in this workout are removed too." : "Its sets in this workout are removed too."}
+        onCancel={removal.cancel}
+        onConfirm={removal.confirm}
+        pendingLabel="Removing…"
+        title={`Remove ${removal.confirming?.exercise.name ?? "exercise"}?`}
       />
       <ConfirmDialog
         confirmLabel={isOpen ? "Discard workout" : "Delete workout"}

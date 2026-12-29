@@ -5,6 +5,7 @@ import { haptic } from "../../shared/platform/native";
 import { useDndMonitor } from "@dnd-kit/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../shared/ui/button";
+import { SwipeToRemove } from "../../shared/ui/swipe-to-remove";
 import { SortableItem, SortableList } from "../../shared/ui/sortable-list";
 import type { SessionExercise } from "../../shared/api/types";
 import { IconForward, IconPlus24 } from "../../shared/ui/icons";
@@ -19,6 +20,8 @@ interface SessionExerciseListProps {
   onAdd: () => void;
   /** Scroll the active row into view; false until the user picks an exercise. */
   followActive: boolean;
+  /** Turns on swipe to remove. */
+  onRemove?: (id: string) => void;
   onReorder: (activeId: string, overId: string) => void;
   onSelect: (id: string) => void;
   /** The cardio section reuses this list with its own title and wording. */
@@ -66,28 +69,34 @@ export function SessionExerciseList(props: SessionExerciseListProps): ReactNode 
                 key={exercise.id}
                 label={exercise.exercise.name}
               >
-                {({ dragHandle, isDragging }) => (
-                  <div className={`flex min-h-[3.75rem] items-center ${isDragging ? "bg-surface-raised" : "bg-surface"}`}>
-                    {props.canEdit ? dragHandle : <span className="w-4 flex-none" />}
-                    <button
-                      className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pr-4 text-left active:bg-surface-raised"
-                      onClick={() => props.onSelect(exercise.id)}
-                      ref={(element) => {
-                        if (element) rows.current.set(exercise.id, element);
-                        else rows.current.delete(exercise.id);
-                      }}
-                      type="button"
-                    >
-                      <span className="min-w-0 flex-1 py-2">
-                        <span className="block break-words text-headline text-text">{exercise.exercise.name}</span>
-                        <span className="block text-subhead text-text-secondary">
-                          {setCountLabel(exercise, props.entryCounts, props.canEdit)}
+                {({ dragHandle, isDragging }) => {
+                  const row = (
+                    <div className={`flex min-h-[3.75rem] items-center ${isDragging ? "bg-surface-raised" : "bg-surface"}`}>
+                      {props.canEdit ? dragHandle : <span className="w-4 flex-none" />}
+                      <button
+                        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pr-4 text-left active:bg-surface-raised"
+                        onClick={() => props.onSelect(exercise.id)}
+                        ref={(element) => {
+                          if (element) rows.current.set(exercise.id, element);
+                          else rows.current.delete(exercise.id);
+                        }}
+                        type="button"
+                      >
+                        <span className="min-w-0 flex-1 py-2">
+                          <span className="block break-words text-headline text-text">{exercise.exercise.name}</span>
+                          <span className="block text-subhead text-text-secondary">
+                            {setCountLabel(exercise, props.entryCounts, props.canEdit)}
+                          </span>
                         </span>
-                      </span>
-                      <IconForward aria-hidden className="flex-none text-text-muted" />
-                    </button>
-                  </div>
-                )}
+                        <IconForward aria-hidden className="flex-none text-text-muted" />
+                      </button>
+                    </div>
+                  );
+                  const { onRemove } = props;
+                  return props.canEdit && onRemove ? (
+                    <SwipeToRemove disabled={isDragging || props.isReordering} label={exercise.exercise.name} onRemove={() => onRemove(exercise.id)}>{row}</SwipeToRemove>
+                  ) : row;
+                }}
               </SortableItem>
             ))}
           </SortableList>

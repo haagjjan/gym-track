@@ -100,6 +100,12 @@ export function useSessionMutations({ workoutId }: { userId?: string; workoutId:
       () => apiFetch(`/api/workouts/${serverId(workoutId)}/exercises/${serverId(sessionExerciseId)}`, { method: "DELETE" }),
       (userId) => enqueueOp({ kind: "removeExercise", userId, workoutId, sessionExerciseId })
     ),
+    // Gone at once, instead of coming back until the reload answers.
+    onSuccess: (_result, { sessionExerciseId }) => {
+      queryClient.setQueryData<WorkoutDetail>(queryKeys.workout(serverId(workoutId)), (current) => current && {
+        ...current, exercises: current.exercises.filter((exercise) => exercise.id !== serverId(sessionExerciseId))
+      });
+    },
     onSettled: refresh
   });
   const reorderExercises = useMutation({
