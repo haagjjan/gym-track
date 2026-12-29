@@ -21,6 +21,8 @@ SNAPSHOT_AVAILABLE=0
 LAST_MAINTENANCE_SUCCESS=0
 LAST_MAINTENANCE_TIMESTAMP=0
 LAST_RESTORE_TEST_SUCCESS_TIMESTAMP=0
+LAST_MACBOOK_COPY_TIMESTAMP=0
+LAST_NAS_COPY_TIMESTAMP=0
 
 require_root() {
   if [[ "${EUID}" -ne 0 ]]; then
@@ -61,6 +63,8 @@ load_backup_state() {
   require_numeric "${LAST_MAINTENANCE_SUCCESS}" "LAST_MAINTENANCE_SUCCESS"
   require_numeric "${LAST_MAINTENANCE_TIMESTAMP}" "LAST_MAINTENANCE_TIMESTAMP"
   require_numeric "${LAST_RESTORE_TEST_SUCCESS_TIMESTAMP}" "LAST_RESTORE_TEST_SUCCESS_TIMESTAMP"
+  require_numeric "${LAST_MACBOOK_COPY_TIMESTAMP}" "LAST_MACBOOK_COPY_TIMESTAMP"
+  require_numeric "${LAST_NAS_COPY_TIMESTAMP}" "LAST_NAS_COPY_TIMESTAMP"
 }
 
 write_backup_state() {
@@ -75,6 +79,8 @@ write_backup_state() {
     printf 'LAST_MAINTENANCE_SUCCESS=%s\n' "${LAST_MAINTENANCE_SUCCESS}"
     printf 'LAST_MAINTENANCE_TIMESTAMP=%s\n' "${LAST_MAINTENANCE_TIMESTAMP}"
     printf 'LAST_RESTORE_TEST_SUCCESS_TIMESTAMP=%s\n' "${LAST_RESTORE_TEST_SUCCESS_TIMESTAMP}"
+    printf 'LAST_MACBOOK_COPY_TIMESTAMP=%s\n' "${LAST_MACBOOK_COPY_TIMESTAMP}"
+    printf 'LAST_NAS_COPY_TIMESTAMP=%s\n' "${LAST_NAS_COPY_TIMESTAMP}"
   } > "${temporary_file}"
   chown root:gym-tracker "${temporary_file}"
   chmod 0640 "${temporary_file}"
@@ -109,6 +115,12 @@ write_backup_metrics() {
     printf '# HELP gym_backup_restore_test_last_success_timestamp_seconds Unix timestamp of the latest successful isolated restore test.\n'
     printf '# TYPE gym_backup_restore_test_last_success_timestamp_seconds gauge\n'
     printf 'gym_backup_restore_test_last_success_timestamp_seconds %s\n' "${LAST_RESTORE_TEST_SUCCESS_TIMESTAMP}"
+    printf '# HELP gym_backup_macbook_copy_timestamp_seconds Unix timestamp of the latest optional MacBook copy.\n'
+    printf '# TYPE gym_backup_macbook_copy_timestamp_seconds gauge\n'
+    printf 'gym_backup_macbook_copy_timestamp_seconds %s\n' "${LAST_MACBOOK_COPY_TIMESTAMP}"
+    printf '# HELP gym_backup_nas_copy_timestamp_seconds Unix timestamp of the latest verified NAS copy.\n'
+    printf '# TYPE gym_backup_nas_copy_timestamp_seconds gauge\n'
+    printf 'gym_backup_nas_copy_timestamp_seconds %s\n' "${LAST_NAS_COPY_TIMESTAMP}"
   } > "${temporary_file}"
   chown root:nogroup "${temporary_file}"
   chmod 0640 "${temporary_file}"
@@ -151,6 +163,31 @@ record_restore_success() {
   write_backup_metrics
 }
 
+record_macbook_copy() {
+  load_backup_state
+  LAST_MACBOOK_COPY_TIMESTAMP="$1"
+  write_backup_state
+  write_backup_metrics
+}
+
+# The backup Mac mini publishes the time of its last verified NAS copy as one number.
+refresh_nas_copy_status() {
+  local status_file value
+  status_file="$(mktemp)" || return 1
+  if ! sftp -q -F "${RESTIC_SSH_CONFIG_FILE}" -b - gym-backup-lab \
+    <<< "get /status/nas-copy-timestamp ${status_file}" >/dev/null 2>&1; then
+    rm -f -- "${status_file}"
+    return 1
+  fi
+  value="$(head -c 16 "${status_file}")"
+  rm -f -- "${status_file}"
+  [[ "${value}" =~ ^[0-9]{10}$ ]] || return 1
+  load_backup_state
+  LAST_NAS_COPY_TIMESTAMP="${value}"
+  write_backup_state
+  write_backup_metrics
+}
+
 load_restic_environment() {
   [[ -r "${RESTIC_ENVIRONMENT_FILE}" ]] || {
     printf 'ERROR: Restic environment file is unavailable\n' >&2
@@ -175,6 +212,27 @@ load_restic_environment() {
 
 run_restic() {
   /usr/bin/restic -o "sftp.args=-F ${RESTIC_SSH_CONFIG_FILE}" "$@"
+}
+
+# Strict 30-day maximum age (ADR 0013), measured against the current time.
+forget_expired_snapshots() {
+  local cutoff_epoch snapshot_rows_tsv snapshot_row snapshot_epoch
+  local -a snapshot_rows expired_snapshots=()
+  cutoff_epoch="$(( $(date -u +%s) - 30 * 24 * 60 * 60 ))"
+  snapshot_rows_tsv="$(run_restic snapshots --host gym-prod --tag gym-tracker --json \
+    | jq -er 'if length == 0 then error("no Gym Tracker snapshots found") else .[] | [.id, .time] | @tsv end')"
+  mapfile -t snapshot_rows <<< "${snapshot_rows_tsv}"
+  for snapshot_row in "${snapshot_rows[@]}"; do
+    snapshot_epoch="$(date -u --date="${snapshot_row#*$'\t'}" +%s)"
+    if (( snapshot_epoch < cutoff_epoch )); then
+      expired_snapshots+=("${snapshot_row%%$'\t'*}")
+    fi
+  done
+  if [[ "${#expired_snapshots[@]}" -gt 0 ]]; then
+    run_restic forget "${expired_snapshots[@]}" --prune
+  else
+    run_restic prune
+  fi
 }
 
 remove_controlled_staging_tree() {

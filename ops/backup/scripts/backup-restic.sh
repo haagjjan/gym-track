@@ -95,3 +95,9 @@ completed=1
 trap - EXIT
 printf '{"event":"gym_tracker_backup_completed","duration_seconds":%s,"dump_size_bytes":%s,"snapshot":"%s"}\n' \
   "${duration}" "${dump_size}" "${snapshot_id:0:12}"
+
+# The copies below are extra. Their failure never fails the main backup.
+refresh_nas_copy_status \
+  || printf '{"event":"gym_tracker_nas_copy_status_unavailable"}\n' >&2
+timeout 600 "${SCRIPT_DIR}/backup-macbook-copy.sh" \
+  || printf '{"event":"gym_tracker_macbook_copy_failed"}\n' >&2

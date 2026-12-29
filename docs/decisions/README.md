@@ -64,3 +64,4 @@ Use sequential numbering and keep each record focused on one decision.
 - [ADR 0028 - Half Credit for Secondary Muscle Volume](0028-secondary-muscle-volume.md)
 - [ADR 0029 - Sign in with Apple and Google](0029-apple-and-google-sign-in.md)
 - [ADR 0030 - Push Notifications (proposed)](0030-push-notifications.md)
+- [ADR 0031 - Second Mac Mini as Main Backup Destination](0031-homeserver-backup-destination.md)

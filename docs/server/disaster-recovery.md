@@ -9,7 +9,7 @@ Recovery Point Objective: 24 hours
 Recovery Time Objective: 4 hours
 ```
 
-These are operational targets rather than guarantees. The current independent repository is an encrypted Restic repository on the owner's MacBook.
+These are operational targets rather than guarantees. The main independent repository is an encrypted Restic repository on the second Mac mini, copied to the NAS every night and to the owner's MacBook when it is awake (ADR 0031).
 
 ## Protected state
 
@@ -28,7 +28,7 @@ Backups exclude Docker images, container writable layers, the live PostgreSQL da
 
 ## Frequency and retention
 
-- The server attempts an encrypted backup four times daily to accommodate MacBook sleep periods.
+- The server makes an encrypted backup four times daily.
 - A warning fires after 30 hours without a successful snapshot and a critical alert after 48 hours.
 - The retention policy strictly removes snapshots older than 30 wall-clock days and prunes the repository; ADR 0013 supersedes the earlier tiered retention.
 - Before a restored database is reopened, replay the newest protected erasure ledger so an older snapshot cannot resurrect deleted accounts.
@@ -39,13 +39,13 @@ Backups exclude Docker images, container writable layers, the live PostgreSQL da
 
 Recovery requires:
 
-1. access to the MacBook or a future copied Restic repository;
+1. access to the second Mac mini, the NAS copy or the MacBook copy of the Restic repository;
 2. the Restic repository password from the protected MacBook recovery copy or the owner's password manager;
 3. administrator access to the replacement host;
 4. the production SSH/deploy key or another reviewed way to obtain the recorded application commit;
 5. router and LAN administration only if the replacement host receives a different private address.
 
-The active MacBook destination route also requires the per-user
+The optional MacBook copy also requires the per-user
 `ch.gymtracker.backup-reverse-tunnel` launch agent and a valid owner Cloudflare Access grant. The
 agent restarts transport failures but cannot renew an expired interactive grant. Production must
 see the forwarded SFTP endpoint only at `127.0.0.1:2222` before backup or maintenance begins.
@@ -82,7 +82,7 @@ The owner is the incident lead and credential custodian. Codex may diagnose and 
 
 Follow [`restore-full-service.md`](restore-full-service.md). Preserve the failed disk for investigation and do not reinitialize it merely to speed up recovery.
 
-### MacBook repository unavailable
+### Backup repository unavailable
 
 Preserve local dumps, stop retention/pruning changes, and restore destination availability. A local dump helps short-term recovery but does not satisfy the normal off-machine policy.
 
@@ -109,7 +109,7 @@ connects the restore database to the application network and does not print user
 
 ## Limitations
 
-- The MacBook is not always awake.
+- The always-on copies (second Mac mini and NAS) are in the same home as production. The MacBook copy is only as recent as the last time it was awake.
 - The writable SFTP repository is encrypted but not immutable.
 - The spare Mac mini has not been configured or tested as a recovery host.
 - Logical dumps provide an RPO-based recovery point, not point-in-time recovery.

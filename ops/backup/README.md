@@ -1,33 +1,51 @@
 # Gym Tracker Backups
 
-This directory owns the production backup, restore-test, scheduling, and MacBook destination assets for `gym-prod`.
+This directory owns the production backup, restore-test, scheduling, and destination assets for `gym-prod`.
 
 ## Recovery objectives
 
 - Recovery Point Objective: 24 hours.
 - Recovery Time Objective: 4 hours.
 
-These are private-production targets, not guarantees. Four daily timer windows give a sleeping MacBook several opportunities to accept a backup while the stale-backup warning remains tied to the 24-hour RPO plus six hours of grace.
+These are private-production targets, not guarantees. The stale-backup warning is tied to the 24-hour RPO plus six hours of grace.
 
 ## Topology
 
+Decided in [ADR 0031](../../docs/decisions/0031-homeserver-backup-destination.md).
+
 ```text
-PostgreSQL custom-format dump ─┐
-operational configuration ────┼─> root-only staging ─> encrypted Restic/SFTP
-required server secrets ──────┘                                      |
-                                                                     ├─> isolated restore tests
-                                                                     └─> production loopback :2222
-                                                                          ^
-                                                                          |
-                                                        persistent MacBook reverse SSH tunnel
+gym-prod: dump + configuration + secrets ─> encrypted Restic/SFTP
+   ├─ four times daily ──────────> second Mac mini (main copy, restore tests)
+   │                                  └─ nightly, verified ─> NAS
+   └─ at most daily, if awake ───> MacBook through loopback :2222 (optional)
 ```
+
+### Second Mac mini and NAS
+
+- `homeserver/setup-backup-destination.sh` creates the SFTP-only account `gym-backup`, limited to
+  `/srv/gym-backup`, and the nightly NAS copy. Run it on the second Mac mini.
+- `deploy/switch-to-homeserver.sh` then switches `gym-prod` over. It tests a restore from the new
+  destination and puts the previous setup back if anything fails before that. Both are safe to
+  run again.
+- The NAS copy is in `/mnt/nas/server/gym-tracker-backup`. It is a complete Restic repository: to
+  restore from it, point `RESTIC_REPOSITORY` at that folder and use the normal Restic password.
+- Exclude that folder from NAS snapshots and the recycle bin, so deleted backups do not outlive
+  the 30-day limit.
+
+```bash
+sudo systemctl start gym-backup-nas-copy.service      # on the second Mac mini
+sudo journalctl -u gym-backup-nas-copy.service -n 20 --no-pager
+```
+
+### MacBook (optional copy)
 
 The destination uses a dedicated hidden macOS account forced into internal SFTP and chrooted to `/private/var/gym-backup`. The backup key cannot start a shell, request a terminal, or forward traffic. The Restic password has a separate recovery copy outside that chroot and should also be stored in the owner's password manager.
 
 The owner runs `macos/install-reverse-tunnel-launch-agent.sh` without `sudo`. The per-user
 `launchd` agent keeps a `gym-prod-remote` SSH connection open and forwards production
 `127.0.0.1:2222` back to Mac loopback port 22. The production listener is not exposed to the LAN
-or Internet. Failed connections retry every five minutes; a running tunnel is left alone.
+or Internet. The same connection makes Grafana available at `http://127.0.0.1:3001` on the MacBook,
+so that port must be free there. Failed connections retry every five minutes; a running tunnel is left alone.
 There is no KeepAlive restart loop. Background connection attempts allow two minutes for login.
 
 The installed background runner gives only its own processes a rate-limited macOS browser
@@ -132,7 +150,8 @@ Restic documents default stale-lock removal and the separate force-removal optio
 
 - `scripts/` contains the production backup and isolated restore-test commands.
 - `systemd/` contains the service, timer, and one-time post-reboot units.
-- `macos/` contains the idempotent restricted-destination setup.
-- `deploy/` contains the reviewed Stage 11 deployment helper.
+- `homeserver/` contains the setup of the second Mac mini and its NAS copy.
+- `macos/` contains the setup of the optional MacBook copy.
+- `deploy/` contains the original Stage 11 helper and the switch to the second Mac mini.
 
 No credential, dump, Restic repository data, or generated metric belongs in Git.

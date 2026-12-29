@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy the encrypted Gym Tracker backups to the NAS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gym-backup-copy-to-nas
+Nice=10
+NoNewPrivileges=true
+TimeoutStartSec=2h

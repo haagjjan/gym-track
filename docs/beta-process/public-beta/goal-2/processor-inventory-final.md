@@ -44,7 +44,7 @@ data actually lives, and the inventory is incomplete without them.
 | Component | Location | Holds | Note |
 |---|---|---|---|
 | `gym-prod` Mac mini | Operator's home, Switzerland | The production PostgreSQL database — every account, workout, set, note and token | Physical security is the operator's home. Goal 4 inspection confirmed the root filesystem is plain ext4 without full-disk encryption; this accepted residual risk must not be presented as an implemented control |
-| Restic backup destination | Operator's MacBook, Switzerland | Encrypted snapshots of the full database plus deployment configuration and secrets | Encrypted before leaving the server. 30-day strict retention per ADR 0013 |
+| Restic backup destination | Operator's second Mac mini and NAS, plus an optional copy on the operator's MacBook, all in Switzerland | Encrypted snapshots of the full database plus deployment configuration and secrets | Encrypted before leaving the server. 30-day strict retention per ADR 0013 |
 | **Apple Mail on the operator's Mac** | Switzerland | Local copies of all support, privacy and security correspondence | Support mail containing personal data is stored on a laptop that leaves the house. **FileVault confirmed enabled 2026-08-07** |
 | Erasure ledger | `gym-prod`, root-owned, outside the database dump | Deleted user UUIDs and finalization times | Replayed before any restored database is reopened |
 

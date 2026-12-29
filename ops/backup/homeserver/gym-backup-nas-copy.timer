@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy the encrypted Gym Tracker backups to the NAS every night
+
+[Timer]
+OnCalendar=*-*-* 02:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
