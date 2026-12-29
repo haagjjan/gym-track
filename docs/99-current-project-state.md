@@ -55,7 +55,7 @@ holds all of backlog items 1–7, committed (2026-11-13):
 Items 1–7 shipped to production on 2026-11-14 (`c954e1a`). Offline sync is a proposed ADR (0025), not a built client; ADRs
 0026 and 0027 are proposed too.
 
-Logging improvements from 2026-12-28, on `main` and not yet in production:
+Logging improvements, in production since 2026-12-28 (`9bf2045`):
 
 - **Exercise lists** (picker and library) start with "Your exercises", most working sets first,
   with set count and last date. Search understands regions ("sidedelts"). The library loads
@@ -113,6 +113,9 @@ Still open from earlier:
 - The independent runtime review did not produce a report because its CLI failed.
 - The simulator can't show heat or frame rate on real phones; those need device checks.
 - Production is a single home server: no high availability or automatic failover.
+- Backups go to a second Mac mini four times a day and from there to the NAS every night, with an
+  optional MacBook copy (ADR 0031, since 2026-12-29). A copy outside the home is still missing.
+- Delivery of Telegram alerts has not been confirmed since monitoring was restarted on 2026-12-29.
 
 ## Checks
 
