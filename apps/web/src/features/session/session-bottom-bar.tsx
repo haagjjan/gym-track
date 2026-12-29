@@ -31,12 +31,11 @@ export function SessionBottomBar({
       <div className="mx-auto max-w-5xl space-y-3">
         {children}
         <Button
-          className="w-full"
+          className={`w-full ${confirmEnd.isArmed ? "!bg-success !text-bg" : ""}`}
           disabled={isEnding}
           onClick={confirmEnd.trigger}
-          variant={confirmEnd.isArmed ? "primary" : "secondary"}
         >
-          <IconCheck24 className={confirmEnd.isArmed ? "" : "text-success"} />
+          <IconCheck24 />
           {isEnding ? "Finishing…" : confirmEnd.isArmed ? "Tap again to finish" : "Finish workout"}
         </Button>
       </div>
